@@ -1052,22 +1052,37 @@ function itemDetailActions(dict) {
   LaunchBar.openURL(dict.url || dict.zoteroSelectURL);
 }
 
-function showItemsByField(fieldID, value) {
-  const data = loadData();
-
-  const itemIDs = data.meta
+function findItemIDsByField(data, fieldID, value) {
+  return data.meta
     .filter(
       (item) =>
         item.fieldID === fieldID &&
         item.value.toLowerCase() === value.toLowerCase(),
     )
     .map((item) => item.itemID);
+}
 
-  return showEntries(itemIDs);
+function showItemsByField(fieldID, value) {
+  return showEntries(findItemIDsByField(loadData(), fieldID, value));
 }
 
 function showBookSections(bookTitle) {
-  return showItemsByField(Action.preferences.fields.bookTitle, bookTitle);
+  const data = loadData();
+  const fields = Action.preferences.fields;
+
+  const pagesByItemID = new Map(
+    data.meta
+      .filter((item) => item.fieldID === fields.pages)
+      .map((item) => [item.itemID, pageNumber(item.value)]),
+  );
+
+  const itemIDs = findItemIDsByField(data, fields.bookTitle, bookTitle).sort(
+    (a, b) =>
+      (pagesByItemID.get(a) ?? Number.MAX_SAFE_INTEGER) -
+      (pagesByItemID.get(b) ?? Number.MAX_SAFE_INTEGER),
+  );
+
+  return showEntries(itemIDs);
 }
 
 function showDictionaryEntry(dictionaryTitle) {

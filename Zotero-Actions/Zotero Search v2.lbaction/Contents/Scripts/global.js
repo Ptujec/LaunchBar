@@ -310,6 +310,12 @@ function toggleZoteroLink({ includeZoteroLink }) {
 
 // MARK: Helper Functions
 
+// First number in a pages value, e.g. "12–14" → 12
+function pageNumber(value) {
+  const match = value?.match(/\d+/);
+  return match ? parseInt(match[0]) : Number.MAX_SAFE_INTEGER;
+}
+
 function naturalSort(a, b) {
   const aName = a.path.split('/').pop();
   const bName = b.path.split('/').pop();
