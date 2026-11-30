@@ -3,7 +3,7 @@
 /*
  Menus - Menu Bar Items Action for LaunchBar
  by Christian Bender (@ptujec)
- 2025-02-21
+ 2026-11-30
 
  Created on the basis of https://github.com/BenziAhamed/Menu-Bar-Search by Benzi Ahamed.
  Adjusted and improved for LaunchBar with the help of Cursor.
@@ -13,12 +13,10 @@
  Documentation:
  - https://developer.apple.com/design/human-interface-guidelines/the-menu-bar
  - https://developer.apple.com/documentation/applicationservices/carbon_accessibility/attributes
-
- TODO:
- - fix mic, globe … display … fn & F5 … show sf symbols if possible ? I don't think so
  */
 
 import Cocoa
+import CoreText
 
 // MARK: - Configuration
 
@@ -321,6 +319,17 @@ private func getAttribute(element: AXUIElement, name: String) -> CFTypeRef? {
     return value
 }
 
+// Private-use SF Symbol code points only render if a system font provides them.
+private func symbolOrFallback(_ symbol: String, fallback: String) -> String {
+    guard let font = CTFontCreateUIFontForLanguage(.system, 13, nil) else { return fallback }
+    let text = symbol as CFString
+    let renderingFont = CTFontCreateForString(font, text, CFRange(location: 0, length: CFStringGetLength(text)))
+    let units = Array(symbol.utf16)
+    var glyphs = [CGGlyph](repeating: 0, count: units.count)
+    CTFontGetGlyphsForCharacters(renderingFont, units, &glyphs, units.count)
+    return glyphs[0] != 0 ? symbol : fallback
+}
+
 private func formatShortcut(cmd: String?, modifiers: Int, virtualKey: Int) -> String {
     let virtualKeyMappings: [Int: String] = [
         0x24: "↩", // Return
@@ -363,9 +372,12 @@ private func formatShortcut(cmd: String?, modifiers: Int, virtualKey: Int) -> St
         0x7E: "▲", // kVK_UpArrow
     ]
 
+    let micSymbol = symbolOrFallback("\u{1002B0}", fallback: "🎤")
+    let globeSymbol = symbolOrFallback("\u{1001AA}", fallback: "🌐")
+
     let emojiMappings = [
-        "🎤": "F5",
-        "🌐": "fn",
+        "🎤": micSymbol, // microphone/F5
+        "🌐": globeSymbol, // globe/fn
     ]
 
     let modifierSymbols = [
@@ -373,7 +385,7 @@ private func formatShortcut(cmd: String?, modifiers: Int, virtualKey: Int) -> St
         (key: 0x02, symbol: "⌥", isActive: { modifiers & 0x02 != 0 }), // option
         (key: 0x01, symbol: "⇧", isActive: { modifiers & 0x01 != 0 }), // shift
         (key: 0x08, symbol: "⌘", isActive: { modifiers & 0x08 == 0 }), // command
-        (key: 0x10, symbol: "fn", isActive: { modifiers & 0x10 != 0 }), // globe/fn
+        (key: 0x10, symbol: globeSymbol, isActive: { modifiers & 0x10 != 0 }), // globe/fn
     ]
 
     let parts = modifierSymbols
