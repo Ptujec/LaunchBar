@@ -2,7 +2,7 @@
 
 *[→ See a list of all my actions here.](https://ptujec.github.io/launchbar)* 
 
-<img src="01.jpg" width="722"/>
+<img src="01.jpg" width="627"/>
 
 This action shows your recent calls from the Phone app, so you can call people back with a few keystrokes.
 
