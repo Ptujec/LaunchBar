@@ -95,7 +95,7 @@ func getActionName() -> String {
 // Keeps the action's bundle icon in sync with Phone.app.
 struct ActionIcon {
     private static let phoneBundleID = "com.apple.mobilephone"
-    private static let iconSize = 128
+    private static let iconSize = 64
     private static let stampFile: URL? = Environment.supportPath.isEmpty
         ? nil
         : URL(fileURLWithPath: "\(Environment.supportPath)/phone_icon_stamp.txt")
