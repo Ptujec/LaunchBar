@@ -11,11 +11,11 @@ String.prototype.localizationTable = 'default';
 const snapshotPath = `${LaunchBar.homeDirectory}/Library/Containers/com.ideasoncanvas.mindnode/Data/Library/Application Support/MindNode/MindNode Library.mindnodelibrary/Caches/DocumentsMetadataSnapshot.json`;
 
 function run() {
-  // const darkMode =
-  //   File.readPlist('~/Library/Preferences/.GlobalPreferences.plist')
-  //     .AppleInterfaceStyle === 'Dark'; // takes a few seconds to update after changing
+  const darkMode =
+    File.readPlist('~/Library/Preferences/.GlobalPreferences.plist')
+      .AppleInterfaceStyle === 'Dark'; // takes a few seconds to update after changing
 
-  // const preview = darkMode ? 'darkPreview' : 'lightPreview';
+  const preview = darkMode ? 'darkPreview' : 'lightPreview';
 
   if (!File.exists(snapshotPath)) {
     return { title: 'No snapshot', icon: 'alert' };
@@ -32,13 +32,13 @@ function run() {
     )
     .slice(0, maxItems)
     .map((obj) => {
-      // let previewPath = File.pathForFileURL(obj[preview].fullSizeURL);
+      let previewPath = File.pathForFileURL(obj[preview].fullSizeURL);
 
-      // if (!File.exists(previewPath)) {
-      //   const altPreview = darkMode ? 'lightPreview' : 'darkPreview';
-      //   previewPath = File.pathForFileURL(obj[altPreview].fullSizeURL);
-      //   if (!File.exists(previewPath)) previewPath = undefined;
-      // }
+      if (!File.exists(previewPath)) {
+        const altPreview = darkMode ? 'lightPreview' : 'darkPreview';
+        previewPath = File.pathForFileURL(obj[altPreview].fullSizeURL);
+        if (!File.exists(previewPath)) previewPath = undefined;
+      }
 
       const lastModifiedDate = LaunchBar.formatDate(
         new Date((obj.lastModifiedDate + 978307200) * 1000),
@@ -58,12 +58,10 @@ function run() {
         subtitle: lastModifiedDate,
         // alwaysShowsSubtitle: true,
         icon: 'com.ideasoncanvas.mindnode',
-        // path: previewPath,
+        path: previewPath,
         action: 'open',
         actionArgument: {
-          url: `https://mindnode.com/document/${obj.id}#${encodeURI(
-            obj.title,
-          )}`,
+          url: `https://mindnode.com/document/${obj.id}`,
           title: obj.title,
           aliasString,
         },
@@ -100,9 +98,13 @@ function open({ url, title, aliasString }) {
 	      delay 0.2
         tell application "LaunchBar" to perform action "Copy and Paste" with string "${title}"
       `);
+
+    LaunchBar.performAction('Max Window Toggle', 'always');
+
     return;
   }
   LaunchBar.openURL(url);
+  maxWindow();
 }
 
 // HELPER FUNCTIONS
@@ -118,5 +120,13 @@ function getDir() {
 		    end if
 	    end tell
       return POSIX path of currentDir
+    `);
+}
+
+function maxWindow() {
+  LaunchBar.executeAppleScript(`
+    tell application id "com.ideasoncanvas.mindnode" to activate
+    delay 0.4
+    tell application "LaunchBar" to perform action "Max Window Toggle" with string "always"
     `);
 }
