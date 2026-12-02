@@ -354,21 +354,27 @@ final class CallHistoryDatabase {
 // MARK: - Grouping
 
 struct CallGroup {
-    let latest: RecentCall
-    let count: Int
+    var calls: [RecentCall] // newest first
+    var latest: RecentCall { calls[0] }
+    var oldest: RecentCall { calls[calls.count - 1] }
+    var count: Int { calls.count }
 }
 
-// Input is sorted newest first; a group breaks when the number or direction changes.
+// Input is sorted newest first; a group breaks when the number or direction changes,
+// or when the calls are on different days and more than 90 minutes apart.
 func groupConsecutive(_ calls: [RecentCall], limit: Int = 20) -> [CallGroup] {
     var groups: [CallGroup] = []
+    let calendar = Calendar.current
     for call in calls {
         if let last = groups.last,
            last.latest.address == call.address,
            last.latest.isOutgoing == call.isOutgoing,
-           last.latest.isMissed == call.isMissed {
-            groups[groups.count - 1] = CallGroup(latest: last.latest, count: last.count + 1)
+           last.latest.isMissed == call.isMissed,
+           (calendar.isDate(last.oldest.date, inSameDayAs: call.date)
+            || last.oldest.date.timeIntervalSince(call.date) < 90 * 60) {
+            groups[groups.count - 1].calls.append(call)
         } else {
-            groups.append(CallGroup(latest: call, count: 1))
+            groups.append(CallGroup(calls: [call]))
         }
     }
     return Array(groups.prefix(limit))
@@ -393,9 +399,18 @@ struct CallsAction {
     }()
 
     private static func formatDate(_ date: Date) -> String {
-        Calendar.current.isDateInToday(date)
-            ? timeFormatter.string(from: date)
-            : dateFormatter.string(from: date)
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) {
+            return timeFormatter.string(from: date)
+        }
+        if calendar.isDateInYesterday(date) {
+            return formatDateTime(date)
+        }
+        return dateFormatter.string(from: date)
+    }
+
+    private static func formatDateTime(_ date: Date) -> String {
+        "\(dateFormatter.string(from: date)) · \(timeFormatter.string(from: date))"
     }
 
     private static func formatDuration(_ seconds: Double) -> String {
@@ -421,7 +436,21 @@ struct CallsAction {
     }
 
     private static func makeItem(for group: CallGroup, contacts: ContactLookup, internationalAddresses: [String]) -> [String: Any] {
-        let call = group.latest
+        let title = contacts.name(for: group.latest.address)
+            ?? (group.latest.storedName.isEmpty ? group.latest.address : group.latest.storedName)
+
+        var item = makeCallItem(for: group.latest, title: title, count: group.count, internationalAddresses: internationalAddresses)
+        if group.count > 1 {
+            item["children"] = group.calls.map { call -> [String: Any] in
+                var child = makeCallItem(for: call, title: title, count: 1, internationalAddresses: internationalAddresses)
+                child["label"] = formatDateTime(call.date)
+                return child
+            }
+        }
+        return item
+    }
+
+    private static func makeCallItem(for call: RecentCall, title: String, count: Int, internationalAddresses: [String]) -> [String: Any] {
         let isFaceTime = call.callType == 8 || call.callType == 16
         let isVideo = call.callType == 16
         let isMissed = !call.isOutgoing && !call.isAnswered
@@ -430,16 +459,13 @@ struct CallsAction {
             ? LocalizedStrings.outgoing
             : (isMissed ? LocalizedStrings.missed : LocalizedStrings.incoming)
 
-        var subtitleParts = [group.count > 1 ? "\(direction) (\(group.count))" : direction]
+        var subtitleParts = [count > 1 ? "\(direction) (\(count))" : direction]
         if isFaceTime {
             subtitleParts.append(isVideo ? LocalizedStrings.faceTimeVideo : LocalizedStrings.faceTimeAudio)
         }
         if call.isAnswered && call.duration > 0 {
             subtitleParts.append(formatDuration(call.duration))
         }
-
-        let title = contacts.name(for: call.address)
-            ?? (call.storedName.isEmpty ? call.address : call.storedName)
 
         let icon = isMissed
             ? "arrow.down.left.Red.png"

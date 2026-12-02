@@ -9,7 +9,7 @@
 	<key>CFBundleName</key>
 	<string>Recent Calls</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.1</string>
+	<string>1.1</string>
 	<key>LBAssociatedApplication</key>
 	<string>com.apple.mobilephone</string>
 	<key>LBDescription</key>
