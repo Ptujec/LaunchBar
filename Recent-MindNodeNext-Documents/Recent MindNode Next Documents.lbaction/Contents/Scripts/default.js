@@ -1,30 +1,27 @@
 /*
 Recent MindNode Next Documents Action for LaunchBar
 by Christian Bender (@ptujec)
-2026-02-09
+2026-12-02
 
 Copyright see: https://github.com/Ptujec/LaunchBar/blob/master/LICENSE
 */
 
 String.prototype.localizationTable = 'default';
 
-const supportDir = `${LaunchBar.homeDirectory}/Library/Containers/com.ideasoncanvas.mindnode/Data/Library/Application Support/MindNode Next`;
+const snapshotPath = `${LaunchBar.homeDirectory}/Library/Containers/com.ideasoncanvas.mindnode/Data/Library/Application Support/MindNode/MindNode Library.mindnodelibrary/Caches/DocumentsMetadataSnapshot.json`;
 
 function run() {
-  const version = getLatestVersion();
-
   // const darkMode =
   //   File.readPlist('~/Library/Preferences/.GlobalPreferences.plist')
   //     .AppleInterfaceStyle === 'Dark'; // takes a few seconds to update after changing
 
   // const preview = darkMode ? 'darkPreview' : 'lightPreview';
 
-  const snapshotPath = `${supportDir}/${version}/MindNode Library.mindnodelibrary/Caches/DocumentsMetadataSnapshot.json`;
-
   if (!File.exists(snapshotPath)) {
     return { title: 'No snapshot', icon: 'alert' };
   }
 
+  const maxItems = LaunchBar.options.commandKey ? Infinity : 200;
   const snapshotData = File.readJSON(snapshotPath) || { documents: {} };
 
   return Object.values(snapshotData.documents)
@@ -33,6 +30,7 @@ function run() {
       (a, b) =>
         (b.lastViewedDate ?? -Infinity) - (a.lastViewedDate ?? -Infinity),
     )
+    .slice(0, maxItems)
     .map((obj) => {
       // let previewPath = File.pathForFileURL(obj[preview].fullSizeURL);
 
@@ -102,15 +100,9 @@ function open({ url, title, aliasString }) {
 	      delay 0.2
         tell application "LaunchBar" to perform action "Copy and Paste" with string "${title}"
       `);
-
     return;
   }
   LaunchBar.openURL(url);
-  // LaunchBar.executeAppleScript(`
-  //   tell application id "com.ideasoncanvas.mindnode" to activate
-  //   delay 0.4
-  //   tell application "LaunchBar" to perform action "Max Window Toggle"
-  //   `);
 }
 
 // HELPER FUNCTIONS
@@ -127,38 +119,4 @@ function getDir() {
 	    end tell
       return POSIX path of currentDir
     `);
-}
-
-// FUNCTIONS TO DETECT THE LATEST PRODUCTION VERSION
-
-function getLatestVersion() {
-  const directories = File.getDirectoryContents(supportDir).filter((dir) =>
-    dir.startsWith('production-v'),
-  );
-
-  const prodcutionDirsArray = directories.map((directory) => {
-    const versionNumber = directory.match(/\d+/g).join('.');
-    return { directory, versionNumber };
-  });
-
-  return prodcutionDirsArray.reduce(
-    (latest, current) =>
-      isNewerVersion(current.versionNumber, latest ? latest.versionNumber : '')
-        ? current
-        : latest,
-    null,
-  )?.directory;
-}
-
-function isNewerVersion(currentVersion, latestVersion) {
-  const tParts = currentVersion.split('.').map(Number);
-  const iParts = latestVersion.split('.').map(Number);
-
-  for (let i = 0; i < Math.max(tParts.length, iParts.length); i++) {
-    const a = tParts[i] || 0;
-    const b = iParts[i] || 0;
-    if (a > b) return true;
-    if (a < b) return false;
-  }
-  return false;
 }
