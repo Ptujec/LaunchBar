@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIconFile</key>
-	<string>blue.png</string>
+	<string>AppIcon.png</string>
 	<key>CFBundleIdentifier</key>
 	<string>ptujec.LaunchBar.action.RecentMessages</string>
 	<key>CFBundleName</key>
 	<string>Recent Messages</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.5</string>
+	<string>1.1</string>
 	<key>LBAssociatedApplication</key>
 	<string>com.apple.MobileSMS</string>
 	<key>LBDescription</key>
@@ -33,8 +33,6 @@
 		<dict>
 			<key>LBKeepWindowActive</key>
 			<true/>
-			<key>LBResultType</key>
-			<string>unknown</string>
 			<key>LBReturnsResult</key>
 			<true/>
 			<key>LBScriptName</key>
