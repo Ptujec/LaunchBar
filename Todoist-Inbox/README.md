@@ -24,7 +24,7 @@ So I took another look at the [API](https://todoist.com/api/v1/docs) and started
 
 The basic idea is very simple. **You select the action in LaunchBar (or the app), hit space, type a few words, hit return, it's in your inbox.** That's it. This is the main purpose. Hence the name.
 
-<img src="01.jpg" width="726"/> 
+<img src="01.jpg" width="623"/> 
 
 However, as I enjoyed adding things to Todoist that way, I added a few more features:
 
@@ -32,7 +32,7 @@ However, as I enjoyed adding things to Todoist that way, I added a few more feat
 
 Use a colon to add a description. The description should be at the end of the input. Alternatively, you can add another colon to mark the end of the description.
 
-<img src="02.jpg" width="726"/> 
+<img src="02.jpg" width="623"/> 
 
 ### Due Dates and Times
 
@@ -40,7 +40,7 @@ Todoists [Natural Language support](https://todoist.com/help/articles/due-dates-
 
 The action will detect a bunch of due strings like "today, next week, …" automatically (German or English depending on the current locale of your system). The action will provide feedback on how it parses your input. 
 
-<img src="03.jpg" width="726"/> 
+<img src="03.jpg" width="623"/> 
 
 If what you are typing is not detected automatically, you can add "@" at the beginning of your due string to force the action to use that as the due date/time. (In that case just make sure your date string is not followed by some content you want to use for the title.) 
 
@@ -48,20 +48,20 @@ If what you are typing is not detected automatically, you can add "@" at the beg
 
 The action also lets you enter a duration for your task. You can use multiple formats, such as "for 30 minutes" or simply "30m." If no starting time is set, the timer will start from the current time.
  
-<img src="04.jpg" width="726"/> 
+<img src="04.jpg" width="623"/> 
 
 ### Deadlines
 
 You can add deadlines in curly braces. The deadline has to be in a valid date format (see System Settings/General/Language & Region). You can, however, omit the year. 
 
-<img src="05.jpg" width="726"/> 
+<img src="05.jpg" width="623"/> 
 
 
 ### Priorities
 
 Add priorities like you would in Todoists interface with p1-3.
 
-<img src="06.jpg" width="726"/> 
+<img src="06.jpg" width="623"/> 
 
 ### Reminders
 
@@ -72,7 +72,7 @@ Use an exclamation mark to add a reminder. If you want to continue after the rem
 
 If you complete your entry with `⌘ ⏎` (command + return), you can select a project, section or label for your task. 
 
-<img src="07.jpg" width="726"/> 
+<img src="07.jpg" width="623"/> 
 
 Select a project, section, or label using the arrow keys or by typing its name. Confirm your selection by pressing `↩`. To add labels, you need to select them before selecting a project or section. You can add multiple labels, one at a time.
 
@@ -98,7 +98,7 @@ Also, **you can always start over by selecting the parsed title** with arrow dow
 
 Start your entry with a period (".") to add the current website from your browser, or to add a selected email from the Mail app as a Markdown-formatted link.
 
-<img src="08.jpg" width="726"/> 
+<img src="08.jpg" width="623"/> 
 
 Similarly, you can pull in the current clipboard entry if you start your entry with a comma (","). Links will be converted to markdown format, and the cursor will automatically be placed for you to easily enter a title. MS Teams links are adjusted to open directly in the app.
 
