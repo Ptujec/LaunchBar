@@ -1,7 +1,7 @@
 /*
 Passwords - 1Password 8 Action for LaunchBar
 by Christian Bender (@ptujec)
-2023-03-10
+2026-12-04
 
 Copyright see: https://github.com/Ptujec/LaunchBar/blob/master/LICENSE
 
@@ -42,12 +42,12 @@ function run() {
       '1) This action requires 1Password\'s CLI. Press "Open guide" for how to install and enable it.\n2) Then press "Get started" and choose your account.\nFor performance reasons the output is stored the action\'s support folder (~/Library/Application Support/LaunchBar/Action Support/ptujec.LaunchBar.action.Passwords/).\nRefresh data in action settings (⌥↩).'.localize(),
       'Open guide'.localize(),
       'Get started'.localize(),
-      'Cancel'.localize()
+      'Cancel'.localize(),
     );
     switch (response) {
       case 0:
         LaunchBar.openURL(
-          'https://developer.1password.com/docs/cli/get-started#install'
+          'https://developer.1password.com/docs/cli/get-started#install',
         );
         break;
       case 1:
@@ -63,63 +63,58 @@ function run() {
   }
 
   const list = JSON.parse(
-    File.readText(localDataFile).toStringFromBase64String()
+    File.readText(localDataFile).toStringFromBase64String(),
   );
 
-  let results = [];
-  let logins = [];
-
-  for (item of list) {
+  const items = list.map((item) => {
     const category = item.category.toLowerCase();
-    const iconPath = `${Action.path}/Contents/Resources/${category}.png`;
+    const isFavorite = item.favorite === true;
+    const hasIcon = File.exists(
+      `${Action.path}/Contents/Resources/${category}.png`,
+    );
+    const primaryUrl = item.urls?.find((url) => url.primary === true);
 
-    const pushData = {
+    return {
       title: item.title,
+      subtitle:
+        item.additional_information === '—'
+          ? undefined
+          : item.additional_information,
+      alwaysShowsSubtitle: true,
       label: item.vault.name,
-      icon: category,
-      updated: item.updated_at,
+      icon: isFavorite ? 'favorite' : hasIcon ? category : 'genericTemplate',
       action: 'actions',
       actionArgument: {
         id: item.id,
-        category: category,
+        category,
         vaultId: item.vault.id,
+        url: primaryUrl?.href,
       },
       actionRunsInBackground: true,
-      alwaysShowsSubtitle: true,
+      category,
+      isFavorite,
+      created: item.created_at,
     };
-
-    if (item.additional_information !== '—') {
-      pushData.subtitle = item.additional_information;
-    }
-
-    const primaryUrl = item.urls?.find((url) => url.primary === true);
-    if (primaryUrl) {
-      pushData.actionArgument.url = primaryUrl.href;
-    }
-
-    if (!File.exists(iconPath)) {
-      pushData.icon = 'genericTemplate';
-    }
-
-    if (category === 'login') {
-      logins.push(pushData);
-    } else {
-      results.push(pushData);
-    }
-  }
-
-  results.sort(function (a, b) {
-    return a.icon.localeCompare(b.icon) || a.title.localeCompare(b.title);
   });
 
-  logins.sort(function (a, b) {
-    return a.title > b.title;
-  });
+  const favorites = items
+    .filter((item) => item.isFavorite)
+    .sort((a, b) => new Date(b.created) - new Date(a.created));
 
-  return logins.concat(results);
+  const logins = items
+    .filter((item) => !item.isFavorite && item.category === 'login')
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const others = items
+    .filter((item) => !item.isFavorite && item.category !== 'login')
+    .sort(
+      (a, b) => a.icon.localeCompare(b.icon) || a.title.localeCompare(b.title),
+    );
+
+  return [...favorites, ...logins, ...others];
 }
 
-// SET UP AND MAINTAINANCE FUNCTIONS
+// MARK: SET UP AND MAINTAINANCE FUNCTIONS
 
 function settings() {
   const browserIcon = Action.preferences.secondaryBrowser ?? 'browserTemplate';
@@ -140,7 +135,7 @@ function settings() {
       title: 'Update action data'.localize(),
       icon: 'updateTemplate',
       action: 'updateLocalData',
-      actionRunsInBackground: true,
+      // actionRunsInBackground: true,
     },
     {
       title: 'Update 1Password CLI'.localize(),
@@ -160,7 +155,7 @@ function showAccounts() {
       "Please check if you have 1Password-CLI enabled in 1Password Settings/Developer.\nIf you have and it still doesn't work let me know.".localize(),
       'Open 1Password Settings'.localize(),
       'Report Issue'.localize(),
-      'Cancel'.localize()
+      'Cancel'.localize(),
     );
     switch (response) {
       case 0:
@@ -212,8 +207,8 @@ function updateLocalData() {
     op,
     'item',
     'list',
-    '--account=' + Action.preferences.accountID,
-    '--format=json'
+    `--account=${Action.preferences.accountID}`,
+    '--format=json',
   );
 
   // Convert to a Base64 String
@@ -227,12 +222,14 @@ function updateLocalData() {
 
   LaunchBar.execute(
     '/usr/bin/afplay',
-    '/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/acknowledgment_sent.caf'
+    '/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/acknowledgment_sent.caf',
   );
 
-  LaunchBar.openURL(
-    'x-launchbar:select?abbreviation=' + 'Passwords'.localize()
-  );
+  return { actionBundleIdentifier: Action.bundleIdentifier };
+
+  // LaunchBar.openURL(
+  //   'x-launchbar:select?abbreviation=' + 'Passwords'.localize(),
+  // );
 }
 
 function signIn() {
@@ -243,14 +240,16 @@ function signIn() {
   const cmd = `${op} signin --account ${Action.preferences.accountID}`;
 
   return LaunchBar.executeAppleScript(
-    'try',
-    '	set _e to do shell script "' + cmd + '"',
-    'on error _e',
-    '	return _e as string',
-    '	tell application "LaunchBar" to activate',
-    'end try',
-    'tell me to "exit"',
-    'return "success"'
+    `
+    try
+      set _e to do shell script "${cmd}"
+    on error _e
+      return _e as string
+      tell application "LaunchBar" to activate
+    end try
+    tell me to "exit"
+    return "success"
+  `,
   ).trim();
 }
 
@@ -261,74 +260,66 @@ function errorAlertAndSignout(test) {
 }
 
 function updateCLI() {
-  LaunchBar.executeAppleScript(
-    'tell application "Terminal"',
-    '	activate',
-    '	do script "op  update"',
-    'end tell'
-  );
+  LaunchBar.executeAppleScript(`
+    tell application "Terminal"
+      activate
+      do script "op  update"
+    end tell
+  `);
 }
 
 function chooseSecondaryBrowser() {
-  // List all installed browser (from /Applications/ & Safari) execpt the default browser and the currently chosen browser
-  const secondaryBrowser = Action.preferences.secondaryBrowser ?? '';
+  // Installed browsers, excluding the default and the currently chosen secondary browser
+  const secondaryBrowser = (
+    Action.preferences.secondaryBrowser ?? ''
+  ).toLowerCase();
   const defaultBrowser = getDefaultBrowser();
+  const excluded = [defaultBrowser, secondaryBrowser];
 
-  let result = [];
-  if (defaultBrowser != 'com.apple.safari') {
-    result.push({
-      title: 'Safari',
-      icon: 'com.apple.Safari',
+  const safari =
+    defaultBrowser == 'com.apple.safari'
+      ? []
+      : [
+          {
+            title: 'Safari',
+            icon: 'com.apple.Safari',
+            action: 'setSecondaryBrowser',
+            actionArgument: 'com.apple.Safari',
+          },
+        ];
+
+  const browsers = File.getDirectoryContents('/Applications/')
+    .filter(
+      (name) =>
+        name.endsWith('.app') &&
+        File.exists(`/Applications/${name}/Contents/Info.plist`),
+    )
+    .map((name) => File.readPlist(`/Applications/${name}/Contents/Info.plist`))
+    .filter(
+      (plist) =>
+        plist.NSUserActivityTypes?.includes('NSUserActivityTypeBrowsingWeb') &&
+        !excluded.includes(plist.CFBundleIdentifier.toLowerCase()),
+    )
+    .map((plist) => ({
+      title: plist.CFBundleName,
+      icon: plist.CFBundleIdentifier,
       action: 'setSecondaryBrowser',
-      actionArgument: 'com.apple.Safari',
-    });
-  }
+      actionArgument: plist.CFBundleIdentifier,
+    }));
 
-  const installedApps = File.getDirectoryContents('/Applications/');
-  // installedApps.forEach(function (item) {
-  for (item of installedApps) {
-    if (item.endsWith('.app')) {
-      const infoPlistPath = '/Applications/' + item + '/Contents/Info.plist';
-
-      if (File.exists(infoPlistPath)) {
-        const infoPlist = File.readPlist(infoPlistPath);
-        const bundleName = infoPlist.CFBundleName;
-        const appID = infoPlist.CFBundleIdentifier;
-        const activityTypes = infoPlist.NSUserActivityTypes;
-
-        if (
-          activityTypes &&
-          defaultBrowser.toLowerCase() != appID.toLowerCase() &&
-          secondaryBrowser.toLowerCase() != appID.toLowerCase()
-        ) {
-          for (item of activityTypes) {
-            if (item == 'NSUserActivityTypeBrowsingWeb') {
-              result.push({
-                title: bundleName,
-                icon: appID,
-                action: 'setSecondaryBrowser',
-                actionArgument: appID,
-              });
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return result;
+  return [...safari, ...browsers];
 }
 
 function getDefaultBrowser() {
   const plist = File.readPlist(
-    '~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist'
+    '~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist',
   );
 
-  const defaultBrowser = plist.LSHandlers.find(
-    (item) => item.LSHandlerURLScheme == 'http'
+  const handler = plist.LSHandlers.find(
+    (item) => item.LSHandlerURLScheme == 'http',
   );
 
-  return defaultBrowser ? defaultBrowser.LSHandlerRoleAll.toLowerCase() : '';
+  return handler?.LSHandlerRoleAll.toLowerCase() ?? '';
 }
 
 function setSecondaryBrowser(bID) {
@@ -336,30 +327,19 @@ function setSecondaryBrowser(bID) {
   return settings();
 }
 
-// ACTION FUNCTIONS
+// MARK: ACTION FUNCTIONS
 
 function actions(item) {
   LaunchBar.hide();
 
-  if (!item.url) {
-    viewItem(item);
-    return;
-  }
+  const commandKey = LaunchBar.options.commandKey;
+  const openDirectly = item.category == 'login' ? !commandKey : commandKey;
 
-  if (item.category == 'login') {
-    if (!LaunchBar.options.commandKey) {
-      openURL(item);
-    } else {
-      viewItem(item);
-    }
+  if (item.url && openDirectly) {
+    openURL(item);
   } else {
-    if (!LaunchBar.options.commandKey) {
-      viewItem(item);
-    } else {
-      openURL(item);
-    }
+    viewItem(item);
   }
-  return;
 }
 
 function viewItem(item) {
@@ -392,13 +372,10 @@ function openURL(item) {
 function getRandomID() {
   const characters = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-  let result = '';
-  let counter = 0;
-  while (counter < 26) {
-    result += characters.charAt(Math.floor(Math.random() * characters.length));
-    counter++;
-  }
-  return result;
+  return Array.from(
+    { length: 26 },
+    () => characters[Math.floor(Math.random() * characters.length)],
+  ).join('');
 }
 
 function checkLocked(browser) {
@@ -409,29 +386,30 @@ function checkLocked(browser) {
   const cmd = `${op} signin --account ${Action.preferences.accountID}`;
 
   return LaunchBar.executeAppleScript(
-    'tell application "System Events"',
-    '	if (name of processes) contains "1Password" then',
-    '		try',
-    '			tell process "1Password"',
-    '				set AXEnabled to value of attribute "AXEnabled" of menu item 5 of menu "1Password" of menu bar item "1Password" of menu bar 1',
-    '			end tell',
-    '		end try',
-    '	else',
-    '		set AXEnabled to false',
-    '	end if',
-    '	',
-    '	if AXEnabled is false then',
-    '		try',
-    '			set _e to do shell script "' + cmd + '"',
-    '		on error _e',
-    '			return _e as string',
-    '			tell application "LaunchBar" to activate',
-    '		end try',
-    '		tell application id "' + browser + '" to activate',
-    '		tell me to "exit"',
-    '	end if',
-    'end tell',
-    // 'delay 2', // just for testing
-    'return "success"'
+    `
+    tell application "System Events"
+      if (name of processes) contains "1Password" then
+        try
+          tell process "1Password"
+            set AXEnabled to value of attribute "AXEnabled" of menu item 5 of menu "1Password" of menu bar item "1Password" of menu bar 1
+          end tell
+        end try
+      else
+        set AXEnabled to false
+      end if
+
+      if AXEnabled is false then
+        try
+          set _e to do shell script "${cmd}"
+        on error _e
+          return _e as string
+          tell application "LaunchBar" to activate
+        end try
+        tell application id "${browser}" to activate
+        tell me to "exit"
+      end if
+    end tell
+    return "success"
+  `,
   ).trim();
 }
