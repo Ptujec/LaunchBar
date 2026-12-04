@@ -97,21 +97,30 @@ function run() {
     };
   });
 
-  const favorites = items
+  const lastUsedID = Action.preferences.lastUsedID;
+  const isRecent = (item) => item.actionArgument.id === lastUsedID;
+
+  const recent = items
+    .filter(isRecent)
+    .map((item) => ({ ...item, badge: 'Recent'.localize() }));
+
+  const rest = items.filter((item) => !isRecent(item));
+
+  const favorites = rest
     .filter((item) => item.isFavorite)
     .sort((a, b) => new Date(b.created) - new Date(a.created));
 
-  const logins = items
+  const logins = rest
     .filter((item) => !item.isFavorite && item.category === 'login')
     .sort((a, b) => a.title.localeCompare(b.title));
 
-  const others = items
+  const others = rest
     .filter((item) => !item.isFavorite && item.category !== 'login')
     .sort(
       (a, b) => a.icon.localeCompare(b.icon) || a.title.localeCompare(b.title),
     );
 
-  return [...favorites, ...logins, ...others];
+  return [...recent, ...favorites, ...logins, ...others];
 }
 
 // MARK: SET UP AND MAINTAINANCE FUNCTIONS
@@ -331,6 +340,7 @@ function setSecondaryBrowser(bID) {
 
 function actions(item) {
   LaunchBar.hide();
+  Action.preferences.lastUsedID = item.id;
 
   const commandKey = LaunchBar.options.commandKey;
   const openDirectly = item.category == 'login' ? !commandKey : commandKey;
