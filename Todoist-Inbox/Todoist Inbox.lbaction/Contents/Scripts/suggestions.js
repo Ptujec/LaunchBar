@@ -329,14 +329,15 @@ function main(string) {
   // Reminder
   if (string.includes(' !')) {
     show = true;
-    let reminder = string.match(reReminder)[1];
+    const reminder = parseUrgentEnd(string.match(reReminder)[1]);
 
     suggestions = [
       ...suggestions,
       {
-        title: reminder,
+        title: reminder.text,
         icon: 'reminderTemplate',
         order: 7,
+        badge: reminder.urgent ? 'Urgent'.localize() : undefined,
       },
     ];
     string = string.replace(reReminder, '');
@@ -388,25 +389,32 @@ function main(string) {
   }
 
   // Due String
+  let dueUrgent = false;
+
   // - with @ (should work for most cenarios except for "@date <title>")
   if (string.includes(' @')) {
     show = true;
     dueExists = true;
+    const dueMatch = parseUrgentDue(string.match(reDueStringWithAt)[1]);
+    dueUrgent = dueMatch.urgent;
     suggestions = [
       ...suggestions,
       {
-        title: string.match(reDueStringWithAt)[1],
+        title: dueMatch.text,
         icon: 'dueTemplate',
         order: 3,
+        badge: dueUrgent ? 'Urgent'.localize() : undefined,
       },
     ];
     string = string.replace(reDueStringWithAt, '$2');
   } else {
     let due = [];
     for (dueStringOption of dueStringOptions) {
-      const reDueString = new RegExp(`(^| )${dueStringOption}(\$| )`, 'i');
+      const reDueString = buildDueStringRegex(dueStringOption);
       if (reDueString.test(string)) {
-        due.push(string.match(reDueString)[0].trim());
+        const match = parseUrgentDue(string.match(reDueString)[0]);
+        dueUrgent = dueUrgent || match.urgent;
+        due.push(match.text);
         string = string.replace(reDueString, ' ');
       }
     }
@@ -420,6 +428,7 @@ function main(string) {
           title: due.join(' '),
           icon: 'dueTemplate',
           order: 3,
+          badge: dueUrgent ? 'Urgent'.localize() : undefined,
         },
       ];
     }

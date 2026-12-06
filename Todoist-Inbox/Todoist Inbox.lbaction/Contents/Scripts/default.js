@@ -43,7 +43,9 @@ function run(argument) {
     durationUnit,
     description,
     quotedParts,
-    deadline;
+    deadline,
+    dueUrgent,
+    reminderUrgent;
 
   if (!Action.preferences.apiToken) return setApiKey();
 
@@ -63,6 +65,7 @@ function run(argument) {
   reminder = argument.includes(' !')
     ? argument.match(reReminder)[1]
     : undefined;
+  ({ text: reminder, urgent: reminderUrgent } = parseUrgentEnd(reminder));
 
   argument = argument.includes(' !')
     ? argument.replace(reReminder, '')
@@ -99,9 +102,9 @@ function run(argument) {
   argument = argument.replace(rePrio, ' ');
 
   // Due String
-  dueString = argument.includes(' @')
-    ? argument.match(reDueStringWithAt)[1].trim()
-    : '';
+  ({ text: dueString, urgent: dueUrgent } = parseUrgentDue(
+    argument.includes(' @') ? argument.match(reDueStringWithAt)[1] : '',
+  ));
 
   argument = argument.includes(' @')
     ? argument.replace(reDueStringWithAt, '$2').trim()
@@ -110,11 +113,12 @@ function run(argument) {
   if (!argument.includes(' @')) {
     dueString =
       dueStringOptions.reduce((acc, opt) => {
-        const re = new RegExp('(^| )' + opt + '($| )', 'i');
+        const re = buildDueStringRegex(opt);
         if (re.test(argument)) {
-          const match = argument.match(re)[0].trim();
+          const match = parseUrgentDue(argument.match(re)[0]);
+          dueUrgent = dueUrgent || match.urgent;
           argument = argument.replace(re, ' ');
-          return acc ? `${acc} ${match}` : match;
+          return acc ? `${acc} ${match.text}` : match.text;
         }
         return acc;
       }, '') || undefined;
@@ -166,6 +170,8 @@ function run(argument) {
     duration,
     durationUnit,
     reminder,
+    reminderUrgent,
+    dueUrgent,
     prioValue,
     prioString,
     deadline,
@@ -209,7 +215,12 @@ function postTask(task) {
       Authorization: `Bearer ${Action.preferences.apiToken}`,
     },
   });
-  processPostResponse(result, task.reminder);
+  processPostResponse(
+    result,
+    task.reminder,
+    task.reminderUrgent,
+    task.dueUrgent,
+  );
 }
 
 function advancedOptions(task) {
@@ -730,7 +741,7 @@ function processAdvancedData(task) {
   return body;
 }
 
-function processPostResponse(result, reminder) {
+function processPostResponse(result, reminder, reminderUrgent, dueUrgent) {
   if (result.error) {
     LaunchBar.alert('Todoist Action Error', result.error);
     return;
@@ -774,49 +785,93 @@ function processPostResponse(result, reminder) {
     LaunchBar.openURL(url);
   }
 
-  // Add Reminder
-  if (reminder) {
-    const dueDate = data.due?.date;
-    postReminder(taskID, reminder, dueDate);
+  // Add Reminders
+  const dueDate = data.due?.date;
+  const hasTime = !!dueDate && (dueDate.includes('T') || dueDate.includes(' '));
+  const reminderConfigs = [];
+
+  const startReminderMadeUrgent =
+    dueUrgent && hasTime && makeStartReminderUrgent(taskID);
+
+  if (dueUrgent && hasTime && !startReminderMadeUrgent) {
+    reminderConfigs.push({
+      config: { type: 'relative', minute_offset: 0 },
+      isUrgent: true,
+    });
   }
+
+  if (reminder) {
+    const config = parseReminderString(reminder, dueDate);
+    if (config) reminderConfigs.push({ config, isUrgent: !!reminderUrgent });
+  }
+
+  if (reminderConfigs.length) postReminders(taskID, reminderConfigs);
 
   return;
 }
 
-function postReminder(taskID, reminder, dueDate) {
-  const reminderConfig = parseReminderString(reminder, dueDate);
-  if (!reminderConfig) return;
-
-  const [tempId, uuid] = LaunchBar.execute('/bin/bash', './idGen.sh').split(
-    '\n',
-  );
-
-  const args = {
-    item_id: taskID,
-    type: reminderConfig.type,
-  };
-
-  if (reminderConfig.type === 'relative') {
-    args.minute_offset = reminderConfig.minute_offset;
-  } else {
-    args.due = reminderConfig.due;
-  }
-
-  const commands = [
-    {
-      type: 'reminder_add',
-      temp_id: tempId,
-      uuid,
-      args,
-    },
-  ];
-
-  const result = HTTP.postJSON(`https://api.todoist.com/api/v1/sync`, {
+function syncRequest(body) {
+  return HTTP.postJSON('https://api.todoist.com/api/v1/sync', {
     headerFields: { Authorization: `Bearer ${Action.preferences.apiToken}` },
-    body: {
-      commands,
-    },
+    body,
   });
+}
+
+function generateIds() {
+  return LaunchBar.execute('/bin/bash', './idGen.sh').split('\n');
+}
+
+function makeStartReminderUrgent(taskID) {
+  const syncResult = syncRequest({
+    sync_token: '*',
+    resource_types: '["reminders"]',
+  });
+
+  if (syncResult.error || syncResult.response?.status !== 200) return false;
+
+  const reminders = JSON.parse(syncResult.data).reminders || [];
+  const startReminders = reminders.filter(
+    (reminder) =>
+      reminder.item_id === taskID &&
+      !reminder.is_deleted &&
+      !reminder.is_urgent &&
+      reminder.minute_offset === 0,
+  );
+  if (!startReminders.length) return false;
+
+  const commands = startReminders.map((reminder) => {
+    const [, uuid] = generateIds();
+    return {
+      type: 'reminder_update',
+      uuid,
+      args: { id: reminder.id, is_urgent: true },
+    };
+  });
+
+  const updateResult = syncRequest({ commands });
+  return !updateResult.error && updateResult.response?.status === 200;
+}
+
+function postReminders(taskID, reminderConfigs) {
+  const commands = reminderConfigs.map(({ config, isUrgent }) => {
+    const [tempId, uuid] = generateIds();
+
+    const args = {
+      item_id: taskID,
+      type: config.type,
+      is_urgent: isUrgent,
+    };
+
+    if (config.type === 'relative') {
+      args.minute_offset = config.minute_offset;
+    } else {
+      args.due = config.due;
+    }
+
+    return { type: 'reminder_add', temp_id: tempId, uuid, args };
+  });
+
+  const result = syncRequest({ commands });
 
   if (result.error) {
     LaunchBar.alert('Todoist Action Error', result.error);

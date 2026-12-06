@@ -24,10 +24,30 @@ const rePrio = /( p[1-3]( |$))|((^| )p[1-3] )/i;
 const reDueStringWithAt = / @(.*?)(p\d|((^| )#($| ))|$)/i;
 const reDescription = /(?:\: )(.*?)(?:\:|$)/;
 const reReminder = /(?: \!)(.*?)(?:\!|$)/;
+const reUrgentEnd = /\*\s*$/;
 const reQuotedParts = /"(.*?)"/g;
 const reDeadline = /{([^}]+)}/;
 
 // MARK: Functions
+
+function parseUrgentEnd(string) {
+  if (!string) return { text: string, urgent: false };
+  return {
+    text: string.replace(reUrgentEnd, '').trim(),
+    urgent: reUrgentEnd.test(string),
+  };
+}
+
+function parseUrgentDue(string) {
+  return {
+    text: string.replace(/\*/g, '').trim(),
+    urgent: string.includes('*'),
+  };
+}
+
+function buildDueStringRegex(option) {
+  return new RegExp(`(^| )${option}\\*?($| )`, 'i');
+}
 
 function buildWordsList(string) {
   return string
