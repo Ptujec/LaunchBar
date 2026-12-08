@@ -160,6 +160,15 @@ struct MeetingExtractor {
                 }
             }
         }
+
+        // Finally check title
+        if let title = event.title {
+            for provider in providers {
+                if let url = provider.extractMeetingURLFromNotes(title) {
+                    return (url, provider.icon)
+                }
+            }
+        }
         
         return nil
     }
