@@ -33,12 +33,12 @@ is_supported="false"
 
 # Check if frontmost app is in supported browsers
 for browser in "${supported_browsers[@]}"; do
-    if [[ "$browser" == "$frontmost" ]]; then
+    if [[ "$browser" == "$app_id" ]]; then
         is_supported="true"
         break
     fi
 done
 
-echo "$frontmost"
+echo "$app_id"
 echo "$app_name"
 echo "$is_supported"

@@ -35,13 +35,15 @@ function run() {
   const appInfo = LaunchBar.execute('/bin/bash', './appInfo.sh').split('\n');
   const [frontmostID, frontmostName, isSupported] = appInfo;
 
+  LaunchBar.log(appInfo);
+
   if (isSupported !== 'true') {
     LaunchBar.alert(frontmostName + ' is not a supported browser!'.localize());
     return;
   }
 
   const url = LaunchBar.executeAppleScript(
-    getBrowserUrlScript(frontmostID)
+    getBrowserUrlScript(frontmostID),
   ).trim();
   const urlComponents = validateUrl(url);
   if (!urlComponents) return;
@@ -75,7 +77,7 @@ function run() {
       url,
       frontmostID,
       closeOption,
-      urlscheme
+      urlscheme,
     );
   }
 }
@@ -86,19 +88,19 @@ function handlePostUrl(
   apiToken,
   url,
   frontmostID,
-  closeOption
+  closeOption,
 ) {
   const statusData = HTTP.getJSON(
     `https://${server}/api/v2/search?q=${url}&type=statuses&resolve=true`,
     {
       headerFields: { Authorization: `Bearer ${apiToken}` },
-    }
+    },
   );
 
   if (statusData.response.status !== 200) {
     LaunchBar.alert(
       `Error: ${statusData.response.status}`,
-      statusData.response.localizedStatus
+      statusData.response.localizedStatus,
     );
     return;
   }
@@ -106,7 +108,7 @@ function handlePostUrl(
   if (homeURL.startsWith(URL_SCHEMES.phanpy)) {
     LaunchBar.openURL(
       `${URL_SCHEMES.phanpy}${server}/s/${statusData.data.statuses[0].id}`,
-      frontmostID
+      frontmostID,
     );
     if (closeOption === 'true') closeURL(url, frontmostID);
     return;
@@ -125,7 +127,7 @@ function handleAccountUrl(
   url,
   frontmostID,
   closeOption,
-  urlscheme
+  urlscheme,
 ) {
   if (urlscheme === URL_SCHEMES.mammoth) {
     LaunchBar.openURL(url.replace('https://', urlscheme));
@@ -142,7 +144,7 @@ function handleAccountUrl(
   if (!apiToken) return setApiKey();
 
   const searchURL = `https://${server}/api/v2/search?q=${encodeURIComponent(
-    url
+    url,
   )}&type=accounts&resolve=true`;
   const accountData = HTTP.getJSON(searchURL, {
     headerFields: { Authorization: `Bearer ${apiToken}` },
@@ -151,7 +153,7 @@ function handleAccountUrl(
   if (accountData.response.status !== 200) {
     LaunchBar.alert(
       `Error: ${accountData.response.status}`,
-      accountData.response.localizedStatus
+      accountData.response.localizedStatus,
     );
     return;
   }
@@ -372,7 +374,7 @@ function setApiKey() {
     '1) Read the instructions on how to create an API-Token.\n2) Press "Set API-Token"\n\nThe API-Token will be stored in the action preferences (~/Library/Application Support/LaunchBar/Action Support/ptujec.LaunchBar.action.MastodonHome/Preferences.plist)',
     'Open Instructions & Mastodon Settings',
     'Set API-Token',
-    'Cancel'
+    'Cancel',
   );
 
   switch (response) {
@@ -381,7 +383,7 @@ function setApiKey() {
       LaunchBar.openURL(`https://${server}/settings/applications`);
       LaunchBar.executeAppleScript('delay 0.2');
       LaunchBar.openURL(
-        'https://github.com/Ptujec/LaunchBar/tree/master/Mastodon#api-token'
+        'https://github.com/Ptujec/LaunchBar/tree/master/Mastodon#api-token',
       );
       break;
     case 1:
@@ -389,7 +391,7 @@ function setApiKey() {
       if (clipboardContent.length !== 43) {
         LaunchBar.alert(
           'The length of the clipboard content does not match the length of a correct API-Token',
-          'Make sure the API-Token is the most recent item in the clipboard!'
+          'Make sure the API-Token is the most recent item in the clipboard!',
         );
         return;
       }
@@ -398,13 +400,13 @@ function setApiKey() {
         `https://${server}/api/v2/search?q=test&type=statuses&resolve=true`,
         {
           headerFields: { Authorization: `Bearer ${clipboardContent}` },
-        }
+        },
       );
 
       if (statusData.response.status !== 200) {
         LaunchBar.alert(
           `Error: ${statusData.response.status}`,
-          statusData.response.localizedStatus
+          statusData.response.localizedStatus,
         );
         return;
       }
@@ -412,7 +414,7 @@ function setApiKey() {
       Action.preferences.apiToken = clipboardContent;
       LaunchBar.alert(
         'Success!',
-        `API-Token set to: ${Action.preferences.apiToken}`
+        `API-Token set to: ${Action.preferences.apiToken}`,
       );
       break;
   }
@@ -433,7 +435,7 @@ function setInstance(server) {
       '" default answer "' +
       defaultAnswer +
       '"',
-    'set result to text returned of result'
+    'set result to text returned of result',
   ).trim();
 
   Action.preferences.server = newServer;
