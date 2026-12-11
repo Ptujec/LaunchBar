@@ -3,22 +3,20 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIconFile</key>
-	<string>app.soulver.mac</string>
+	<string>app.soulver.appstore.mac</string>
 	<key>CFBundleIdentifier</key>
 	<string>ptujec.LaunchBar.action.RecentSoulver</string>
 	<key>CFBundleName</key>
 	<string>Recent Soulver Sheets</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.3</string>
+	<string>2</string>
 	<key>LBAssociatedApplication</key>
-	<string>app.soulver.mac</string>
+	<string>app.soulver.appstore.mac</string>
 	<key>LBDescription</key>
 	<dict>
 		<key>LBAuthor</key>
 		<string>Christian Bender</string>
 		<key>LBEmail</key>
-		<string></string>
-		<key>LBTwitter</key>
 		<string></string>
 		<key>LBUpdateURL</key>
 		<string>https://raw.githubusercontent.com/Ptujec/LaunchBar/master/Recent-Soulver-Sheets/Recent%20Soulver%20Sheets.lbaction/Contents/Info.plist</string>
@@ -26,15 +24,13 @@
 		<string>https://github.com/Ptujec/LaunchBar/tree/master/Recent-Soulver-Sheets</string>
 	</dict>
 	<key>LBRequiredApplication</key>
-	<string>app.soulver.mac</string>
+	<string>app.soulver.appstore.mac</string>
 	<key>LBScripts</key>
 	<dict>
 		<key>LBDefaultScript</key>
 		<dict>
 			<key>LBKeepWindowActive</key>
 			<true/>
-			<key>LBResultType</key>
-			<string>unknown</string>
 			<key>LBReturnsResult</key>
 			<true/>
 			<key>LBScriptName</key>

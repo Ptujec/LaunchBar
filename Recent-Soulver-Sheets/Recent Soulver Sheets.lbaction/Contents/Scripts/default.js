@@ -1,48 +1,26 @@
 /*
 Recent Soulver Sheets Action for LaunchBar
 by Christian Bender (@ptujec)
-2025-06-11
+2026-12-11
 
 Copyright see: https://github.com/Ptujec/LaunchBar/blob/master/LICENSE
 */
 
 String.prototype.localizationTable = 'default';
 
-const groupContainerDir = `${LaunchBar.homeDirectory}/Library/Group Containers/`;
-
-const syncedSheetbookPath = `${LaunchBar.homeDirectory}/Library/Application Support/app.soulver.mac/Synced.sheetbook`;
-
-const localSheetbookPath = `${LaunchBar.homeDirectory}/Library/Application Support/app.soulver.mac/Default.sheetbook`;
+const activeSheetbooksPath = `${LaunchBar.homeDirectory}/Library/Containers/app.soulver.appstore.mac/Data/Library/Application Support/Soulver/active-sheetbooks.json`;
 
 function run() {
-  let defaultSheetbookPath = File.exists(syncedSheetbookPath)
-    ? syncedSheetbookPath
-    : File.exists(localSheetbookPath)
-      ? localSheetbookPath
-      : undefined;
+  const defaultSheetbookPath = File.exists(activeSheetbooksPath)
+    ? File.readJSON(activeSheetbooksPath)?.appstore?.path
+    : undefined;
 
-  if (!defaultSheetbookPath) {
+  if (!defaultSheetbookPath || !File.exists(defaultSheetbookPath)) {
     LaunchBar.alert('No Sheetbook Path Found');
     return;
   }
 
   LaunchBar.log(`\nUsing Sheetbook Path: ${defaultSheetbookPath}`);
-
-  const groupContainers = File.getDirectoryContents(groupContainerDir);
-
-  const soulverGroupContainer = groupContainers.find((item) =>
-    item.endsWith('group.app.soulver'),
-  );
-
-  if (!soulverGroupContainer) {
-    LaunchBar.log('Soulver Group Container Not Found');
-  }
-
-  const previews = `${groupContainerDir}${soulverGroupContainer}/Previews`;
-
-  if (!File.exists(previews)) {
-    LaunchBar.log('Soulver Previews Directory Not Found');
-  }
 
   const defaultSheetbookData = File.readJSON(defaultSheetbookPath);
 
@@ -50,9 +28,6 @@ function run() {
     .filter((folder) => folder.name !== 'SV_TRASH')
     .flatMap((folder) =>
       folder.sheets.map((sheet) => {
-        const previewHTML = `${previews}/${sheet.uniqueIdentifier}/preview.html`;
-        const hasPreview = File.exists(previewHTML);
-
         const date = new Date((sheet.modificationDate + 978307200) * 1000);
         const formattedDate = LaunchBar.formatDate(date, {
           relativeDateFormatting: true,
@@ -75,7 +50,6 @@ function run() {
 
         return {
           title,
-          path: hasPreview ? previewHTML : undefined,
           subtitle: formattedDate,
           badge,
           alwaysShowsSubtitle: true,
