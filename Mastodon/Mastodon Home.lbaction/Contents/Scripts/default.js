@@ -158,6 +158,10 @@ function handleAccountUrl(
     return;
   }
 
+  if (LaunchBar.options.commandKey || Action.preferences.autoFollow === 'true') {
+    followAccount(server, apiToken, accountData.data.accounts[0].id);
+  }
+
   if (urlscheme === URL_SCHEMES.phanpy) {
     const id = accountData.data.accounts[0].id;
     LaunchBar.openURL(`${urlscheme}${server}/a/${id}`, frontmostID);
@@ -176,6 +180,25 @@ function handleAccountUrl(
   LaunchBar.openURL(homeURL, frontmostID);
 
   if (closeOption === 'true') closeURL(url, frontmostID);
+}
+
+function followAccount(server, apiToken, id) {
+  const result = HTTP.postJSON(
+    `https://${server}/api/v1/accounts/${id}/follow`,
+    {
+      headerFields: { Authorization: `Bearer ${apiToken}` },
+    },
+  );
+
+  if (result.response.status !== 200) {
+    LaunchBar.alert(
+      `Error: ${result.response.status}`,
+      result.response.localizedStatus,
+    );
+    return;
+  }
+
+  LaunchBar.displayNotification({ title: 'Followed account', string: '' });
 }
 
 function getBrowserUrlScript(frontmostID) {
@@ -249,6 +272,11 @@ function settings() {
       ? { xArg: 'true', xIcon: 'xOffTemplate', label: 'Off'.localize() }
       : { xArg: 'false', xIcon: 'xTemplate', label: 'On'.localize() };
 
+  const { autoFollowArg, autoFollowLabel } =
+    Action.preferences.autoFollow === 'true'
+      ? { autoFollowArg: 'false', autoFollowLabel: 'On'.localize() }
+      : { autoFollowArg: 'true', autoFollowLabel: 'Off'.localize() };
+
   return [
     {
       title: 'Close Original Site'.localize(),
@@ -256,6 +284,13 @@ function settings() {
       actionArgument: xArg,
       label,
       icon: xIcon,
+    },
+    {
+      title: 'Auto Follow'.localize(),
+      action: 'autoFollowToggle',
+      actionArgument: autoFollowArg,
+      label: autoFollowLabel,
+      icon: 'symbol:person.badge.plus',
     },
     {
       title: 'Open'.localize(),
@@ -281,6 +316,11 @@ function settings() {
 
 function closeOriginalToggle(xArg) {
   Action.preferences.closeOption = xArg;
+  return settings();
+}
+
+function autoFollowToggle(xArg) {
+  Action.preferences.autoFollow = xArg;
   return settings();
 }
 
