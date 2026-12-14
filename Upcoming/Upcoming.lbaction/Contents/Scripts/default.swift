@@ -35,13 +35,14 @@ struct Environment {
     static let isCommandKeyPressed = info["LB_OPTION_COMMAND_KEY"] == "1"
     static let isAlternateKeyPressed = info["LB_OPTION_ALTERNATE_KEY"] == "1"
     static let isControlKeyPressed = info["LB_OPTION_CONTROL_KEY"] == "1"
+    static let isShiftKeyPressed = info["LB_OPTION_SHIFT_KEY"] == "1"
 
     static let actionPath = info["LB_ACTION_PATH"] ?? ""
     static let supportPath = info["LB_SUPPORT_PATH"] ?? ""
     static let preferencesPath = "\(supportPath)/Preferences.plist"
 
     static let defaultRangeDays = 3
-    static let availableRanges = [1, 2, 3, 5, 7]
+    static let availableRanges = [1, 2, 3, 5, 7, 10]
 
     static let lang = Locale.preferredLanguages[0]
     static let eventStore = EKEventStore()
@@ -78,6 +79,37 @@ enum CalendarApp: String {
         case .fantastical: return "Fantastical"
         case .busyCal: return "BusyCal"
         case .ical: return "Calendar"
+        }
+    }
+}
+
+enum EventColor: String, CaseIterable {
+    case red, orange, yellow, green, blue, purple, pink, gray
+
+    var displayName: String {
+        let isGerman = Environment.lang.hasPrefix("de")
+        switch self {
+        case .red: return isGerman ? "Rot" : "Red"
+        case .orange: return "Orange"
+        case .yellow: return isGerman ? "Gelb" : "Yellow"
+        case .green: return isGerman ? "Grün" : "Green"
+        case .blue: return isGerman ? "Blau" : "Blue"
+        case .purple: return isGerman ? "Lila" : "Purple"
+        case .pink: return "Pink"
+        case .gray: return isGerman ? "Grau" : "Gray"
+        }
+    }
+
+    var cgColor: CGColor {
+        switch self {
+        case .red: return CGColor(red: 0.90, green: 0.25, blue: 0.25, alpha: 1)
+        case .orange: return CGColor(red: 0.98, green: 0.55, blue: 0.15, alpha: 1)
+        case .yellow: return CGColor(red: 0.98, green: 0.80, blue: 0.15, alpha: 1)
+        case .green: return CGColor(red: 0.392, green: 0.857, blue: 0.223, alpha: 1)
+        case .blue: return CGColor(red: 0.20, green: 0.50, blue: 0.95, alpha: 1)
+        case .purple: return CGColor(red: 0.60, green: 0.35, blue: 0.85, alpha: 1)
+        case .pink: return CGColor(red: 0.95, green: 0.40, blue: 0.65, alpha: 1)
+        case .gray: return CGColor(red: 0.55, green: 0.55, blue: 0.55, alpha: 1)
         }
     }
 }
@@ -130,6 +162,7 @@ struct LocalizedStrings {
     static let chooseCalendars = Environment.lang.hasPrefix("de") ? "Kalender auswählen" : "Choose Calendars"
     static let setRange = Environment.lang.hasPrefix("de") ? "Zeitraum festlegen" : "Set Range"
     static let openEventsIn = Environment.lang.hasPrefix("de") ? "Termine öffnen in…" : "Open Events In…"
+    static let calendarColor = Environment.lang.hasPrefix("de") ? "Kalenderfarbe" : "Calendar Color"
 }
 
 // MARK: - Utilities
@@ -189,6 +222,7 @@ final class CalendarManager: CalendarDataProvider {
         let rangeFuture = calendar.date(byAdding: .day, value: Preferences.loadRangePreference(), to: startOfDay)!
         var results = [[String: Any]]()
         var foundFirstNonAllDay = false
+        let eventColors = Preferences.loadEventColors()
         var commonCalendarId: String?
 
         let includedCalendars = Environment.calendars.filter(Preferences.isCalendarIncluded)
@@ -225,7 +259,8 @@ final class CalendarManager: CalendarDataProvider {
             if showTimeRemaining {
                 foundFirstNonAllDay = true
             }
-            var eventDict = EventFormatter.formatEvent(event, showTimeRemaining: showTimeRemaining)
+            var eventDict = EventFormatter.formatEvent(
+                event, showTimeRemaining: showTimeRemaining, colorOverride: eventColors[event.eventIdentifier])
             eventDict["isAllDay"] = event.isAllDay
             results.append(eventDict)
         }
@@ -286,6 +321,7 @@ struct Preferences: PreferencesManager {
     private static let excludedCalendarsKey = "excludedCalendars"
     private static let rangeDaysKey = "rangeDays"
     private static let primaryCalendarAppKey = "primaryCalendarApp"
+    private static let eventColorsKey = "eventColors"
 
     private static func loadPreferences() -> [String: Any] {
         if let data = try? Data(contentsOf: URL(fileURLWithPath: Environment.preferencesPath)),
@@ -344,6 +380,19 @@ struct Preferences: PreferencesManager {
         return Set((preferences[excludedEventsKey] as? [String]) ?? [])
     }
 
+    static func loadEventColors() -> [String: EventColor] {
+        let stored = (loadPreferences()[eventColorsKey] as? [String: String]) ?? [:]
+        return stored.compactMapValues { EventColor(rawValue: $0) }
+    }
+
+    static func setEventColor(eventID: String, color: EventColor?) throws {
+        var preferences = loadPreferences()
+        var eventColors = (preferences[eventColorsKey] as? [String: String]) ?? [:]
+        eventColors[eventID] = color?.rawValue
+        preferences[eventColorsKey] = eventColors
+        try savePreferences(preferences)
+    }
+
     static func isCalendarIncluded(_ calendar: EKCalendar) -> Bool {
         return loadCalendarPreferences()[calendar.calendarIdentifier] ?? true
     }
@@ -382,13 +431,13 @@ struct Preferences: PreferencesManager {
 // MARK: - Event Formatting
 
 struct EventFormatter {
-    static func formatEvent(_ event: EKEvent, showTimeRemaining: Bool = false) -> [String: Any] {
+    static func formatEvent(_ event: EKEvent, showTimeRemaining: Bool = false, colorOverride: EventColor? = nil) -> [String: Any] {
         let startDate = event.startDate!
         let isoSortDate = ISO8601DateFormatter().string(from: startDate)
         
         let subtitle = createSubtitle(for: event, showTimeRemaining: showTimeRemaining)
         let iconPath = IconManager.generateColoredIcon(
-            color: event.calendar.cgColor,
+            color: colorOverride?.cgColor ?? event.calendar.cgColor,
             calendarTitle: event.calendar.title,
             isAllDay: event.isAllDay
         )
@@ -518,6 +567,8 @@ struct IconManager {
     static let iconSize = NSSize(width: 32, height: 32)
     static let shapeSize = NSSize(width: 16, height: 16)
     static let rectCornerRadius: CGFloat = 4.5
+    static let symbolCanvasSize = NSSize(width: 64, height: 64)
+    static let symbolDiameter: CGFloat = 44
 
     static func generateColoredIcon(color: CGColor, calendarTitle: String, isAllDay: Bool = false)
         -> String {
@@ -558,6 +609,67 @@ struct IconManager {
            let bitmapImage = NSBitmapImageRep(data: tiffData),
            let pngData = bitmapImage.representation(using: .png, properties: [:]) {
             try? pngData.write(to: URL(fileURLWithPath: iconPath))
+        }
+
+        return iconPath
+    }
+
+    static func generateSymbolIcon(color: CGColor, checked: Bool) -> String {
+        let components = color.components ?? [0, 0, 0, 1]
+        let colorString = components.map { String(format: "%.3f", $0) }.joined(separator: "")
+        let iconName = "\(checked ? "checkSymbol" : "circleSymbol")\(colorString).png"
+        let iconPath = "\(Environment.supportPath)/\(iconName)"
+
+        if FileManager.default.fileExists(atPath: iconPath) {
+            return iconPath
+        }
+
+        let symbolName = checked ? "checkmark.circle.fill" : "circle"
+        let configuration = NSImage.SymbolConfiguration(pointSize: symbolDiameter, weight: .regular)
+
+        guard let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+                .withSymbolConfiguration(configuration),
+              let bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: Int(symbolCanvasSize.width),
+                pixelsHigh: Int(symbolCanvasSize.height),
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+              )
+        else {
+            NSLog("Failed to create symbol: \(symbolName)")
+            return ""
+        }
+        bitmap.size = symbolCanvasSize
+
+        let scale = symbolDiameter / max(symbol.size.width, symbol.size.height)
+        let drawSize = NSSize(width: symbol.size.width * scale, height: symbol.size.height * scale)
+        let drawRect = NSRect(
+            x: (symbolCanvasSize.width - drawSize.width) / 2,
+            y: (symbolCanvasSize.height - drawSize.height) / 2,
+            width: drawSize.width,
+            height: drawSize.height
+        )
+
+        guard let context = NSGraphicsContext(bitmapImageRep: bitmap)?.cgContext,
+              let mask = symbol.cgImage(forProposedRect: nil, context: nil, hints: nil)
+        else {
+            NSLog("Failed to render symbol: \(symbolName)")
+            return ""
+        }
+        context.setFillColor(color)
+        context.clip(to: drawRect, mask: mask)
+        context.fill(drawRect)
+
+        do {
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: iconPath))
+        } catch {
+            NSLog("Failed to write symbol icon: \(error)")
         }
 
         return iconPath
@@ -640,6 +752,8 @@ struct UpcomingEventsAction {
                 switch type {
                 case "calPref":
                     data = try handleCalendarPreference(dict)
+                case "eventColorPref":
+                    data = try handleEventColorPreference(dict)
                 case "eventActions":
                     data = try await handleEventAction(dict)
                 case "rangePref":
@@ -682,6 +796,42 @@ struct UpcomingEventsAction {
         return getCalendarSelectionItems()
     }
 
+    private static func getEventColorItems(eventID: String) -> [[String: Any]] {
+        let currentColor = Preferences.loadEventColors()[eventID]
+        let calendarColor = Environment.eventStore.event(withIdentifier: eventID)?.calendar.cgColor
+            ?? EventColor.gray.cgColor
+
+        let defaultItem = Utils.createMenuItem(
+            title: LocalizedStrings.calendarColor,
+            icon: IconManager.generateSymbolIcon(color: calendarColor, checked: currentColor == nil),
+            type: "eventColorPref",
+            additionalArgs: ["eventID": eventID, "color": ""]
+        )
+
+        let colorItems = EventColor.allCases.map { color -> [String: Any] in
+            Utils.createMenuItem(
+                title: color.displayName,
+                icon: IconManager.generateSymbolIcon(color: color.cgColor, checked: currentColor == color),
+                type: "eventColorPref",
+                additionalArgs: ["eventID": eventID, "color": color.rawValue]
+            )
+        }
+
+        return [defaultItem] + colorItems
+    }
+
+    private static func handleEventColorPreference(_ data: [String: String]) throws -> [[String: Any]] {
+        guard let eventID = data["eventID"], let colorValue = data["color"] else {
+            throw NSError(
+                domain: "Calendar", code: 6,
+                userInfo: [NSLocalizedDescriptionKey: "Invalid event color data"])
+        }
+
+        try Preferences.setEventColor(eventID: eventID, color: EventColor(rawValue: colorValue))
+        Utils.refreshInterface()
+        return []
+    }
+
     private static func hideLaunchBar() {
         let script = """
         tell application "LaunchBar" to hide
@@ -702,6 +852,10 @@ struct UpcomingEventsAction {
             throw NSError(
                 domain: "Calendar", code: 3,
                 userInfo: [NSLocalizedDescriptionKey: "Invalid event action data"])
+        }
+
+        if Environment.isShiftKeyPressed {
+            return getEventColorItems(eventID: eventID)
         }
 
         if Environment.isControlKeyPressed {
