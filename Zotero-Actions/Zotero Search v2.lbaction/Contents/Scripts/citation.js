@@ -26,7 +26,7 @@ function pasteCitation(dict) {
   saveRecent(itemID);
 
   const hasAnnotation = dict.annotation;
-  const annotationText = hasAnnotation ? `"${dict.annotation}"` : '';
+  const annotationFormat = hasAnnotation ? getAnnotationFormat() : 'quotes';
 
   const isBibliography =
     LaunchBar.options.alternateKey || dict.isBibliography ? true : false;
@@ -47,7 +47,7 @@ function pasteCitation(dict) {
   const includeZoteroLink = Action.preferences.includeZoteroLink ?? true;
 
   if (citationFormat == 'html') {
-    text = hasAnnotation ? `${annotationText} ${text}` : text;
+    text = prefixAnnotation(dict.annotation, annotationFormat, text);
     LaunchBar.paste(text);
     return;
   }
@@ -66,6 +66,7 @@ function pasteCitation(dict) {
           ? dict.zoteroAnnotationURL || dict.zoteroSelectURL
           : '',
         annotation: hasAnnotation ? dict.annotation : '',
+        annotationFormat,
       };
       LaunchBar.performAction('Zotero Paste Helper');
     } else {
@@ -77,6 +78,7 @@ function pasteCitation(dict) {
           ? dict.zoteroAnnotationURL || dict.zoteroSelectURL
           : '',
         hasAnnotation ? dict.annotation : '',
+        annotationFormat,
       );
     }
     return;
@@ -94,14 +96,14 @@ function pasteCitation(dict) {
     if (includeZoteroLink) {
       text = `[${text}](${dict.zoteroAnnotationURL || dict.zoteroSelectURL})`;
     }
-    text = hasAnnotation ? `${annotationText} ${text}` : text;
+    text = prefixAnnotation(dict.annotation, annotationFormat, text);
     LaunchBar.paste(text);
     return;
   }
 
   // Default format handling
   text = text.replace(/\*/g, '');
-  text = hasAnnotation ? `${annotationText} ${text}` : text;
+  text = prefixAnnotation(dict.annotation, annotationFormat, text);
 
   if (includeZoteroLink) {
     // LaunchBar.setClipboardString(dict.url) and LaunchBar.paste(text) do not work in this instance for some reason

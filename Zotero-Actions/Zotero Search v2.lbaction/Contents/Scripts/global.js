@@ -181,6 +181,13 @@ function settings() {
       actionArgument: { includeZoteroLink },
     },
     {
+      title: 'Citation Style',
+      subtitle: citationStyle,
+      alwaysShowsSubtitle: true,
+      icon: 'citeTemplate',
+      children: listStyles(),
+    },
+    {
       title: 'Paste Format',
       subtitle: formatDisplayName(citationFormat),
       alwaysShowsSubtitle: true,
@@ -188,11 +195,20 @@ function settings() {
       children: listFormats(),
     },
     {
-      title: 'Citation Style',
-      subtitle: citationStyle,
+      title: 'Annotation Format',
+      subtitle: formatAnnotationName(Action.preferences.annotationFormat),
       alwaysShowsSubtitle: true,
-      icon: 'citeTemplate',
-      children: listStyles(),
+      icon: 'annotationTemplate',
+      children: listAnnotationFormats({
+        currentFormat: Action.preferences.annotationFormat || 'quotes',
+      }),
+    },
+    {
+      title: 'Annotation Format by App',
+      icon: 'appsTemplate',
+      badge: annotationAppFormatsBadge(),
+      action: 'showAnnotationAppList',
+      actionReturnsItems: true,
     },
   ];
 }
@@ -223,7 +239,7 @@ function listStyles() {
         title: title,
         subtitle: fullId,
         alwaysShowsSubtitle: true,
-        badge: 'Style',
+        // badge: 'Style',
         icon: id === currentStyle ? 'checkTemplate.png' : 'circleTemplate.png',
         action: 'setStyle',
         actionArgument: id,
@@ -273,7 +289,7 @@ function listFormats() {
     title: format.title,
     subtitle: format.subtitle,
     alwaysShowsSubtitle: !!format.subtitle,
-    badge: 'Format',
+    // badge: 'Paste Format',
     icon:
       format.id === currentFormat ? 'checkTemplate.png' : 'circleTemplate.png',
     action: 'setFormat',
@@ -306,6 +322,147 @@ function setStyle(style) {
 function toggleZoteroLink({ includeZoteroLink }) {
   Action.preferences.includeZoteroLink = !includeZoteroLink;
   return settings();
+}
+
+// MARK: Annotation Format
+
+const annotationFormats = [
+  { id: 'quotes', title: 'Quotation Marks' },
+  { id: 'blockquote', title: 'Blockquote' },
+];
+
+function listAnnotationFormats({
+  currentFormat,
+  action = 'setAnnotationFormat',
+  appID,
+}) {
+  return annotationFormats.map(({ id, title }) => ({
+    title,
+    // badge: 'Annotation Format',
+    icon: currentFormat
+      ? id === currentFormat
+        ? 'checkTemplate.png'
+        : 'circleTemplate.png'
+      : id === Action.preferences.annotationFormat
+        ? 'checkTemplate.png'
+        : 'circleTemplate.png',
+    action,
+    actionArgument: appID ? { appID, format: id } : id,
+  }));
+}
+
+function formatAnnotationName(format) {
+  return format === 'blockquote' ? 'Blockquote' : 'Quotation Marks';
+}
+
+function annotationAppFormatsBadge() {
+  const count = Object.keys(Action.preferences.annotationFormats ?? {}).length;
+  return count ? String(count) : undefined;
+}
+
+function setAnnotationFormat(format) {
+  Action.preferences.annotationFormat = format;
+  return settings();
+}
+
+function showAnnotationAppList() {
+  const basePath = '/Applications/';
+  const appFormats = Action.preferences.annotationFormats ?? {};
+
+  return File.getDirectoryContents(basePath)
+    .map((item) => {
+      const fullPath = `${basePath}${item}`;
+      if (item.endsWith('.app')) return fullPath;
+      if (!File.isDirectory(fullPath)) return;
+      const subApp = File.getDirectoryContents(fullPath).find((sub) =>
+        sub.endsWith('.app'),
+      );
+      return subApp ? `${fullPath}/${subApp}` : undefined;
+    })
+    .filter(Boolean)
+    .map((path) => {
+      const infoPlistPath = `${path}/Contents/Info.plist`;
+      if (!File.exists(infoPlistPath)) return;
+
+      const {
+        LSUIElement: agentApp,
+        CFBundleIdentifier: appID,
+        CFBundleDocumentTypes: documentTypes = [],
+      } = File.readPlist(infoPlistPath);
+      if (agentApp || !appID) return;
+
+      const canHandleText = documentTypes.some((docType) => {
+        const name = docType.CFBundleTypeName?.toLowerCase() || '';
+        return (
+          name.includes('text') ||
+          name.includes('mail') ||
+          name.includes('document')
+        );
+      });
+      if (!canHandleText) return;
+
+      const format = appFormats[appID];
+      return {
+        title: File.displayName(path).replace('.app', ''),
+        badge: format ? formatAnnotationName(format) : undefined,
+        icon: appID,
+        action: 'showAnnotationFormatOptionsForApp',
+        actionArgument: appID,
+        actionReturnsItems: true,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => !!b.badge - !!a.badge || a.title.localeCompare(b.title));
+}
+
+function showAnnotationFormatOptionsForApp(appID) {
+  const currentFormat = (Action.preferences.annotationFormats ?? {})[appID];
+  return [
+    ...listAnnotationFormats({
+      currentFormat,
+      action: 'setAnnotationFormatForApp',
+      appID,
+    }),
+    {
+      title: 'Reset to default',
+      icon: 'resetTemplate',
+      action: 'setAnnotationFormatForApp',
+      actionArgument: { appID },
+    },
+  ];
+}
+
+function setAnnotationFormatForApp({ appID, format }) {
+  const appFormats = { ...(Action.preferences.annotationFormats ?? {}) };
+  if (format) {
+    appFormats[appID] = format;
+  } else {
+    delete appFormats[appID];
+  }
+  Action.preferences.annotationFormats = appFormats;
+  return showAnnotationAppList();
+}
+
+// Uses the frontmost app's bundle ID when per-app formats are set. Call after LaunchBar.hide().
+function getAnnotationFormat() {
+  const appFormats = Action.preferences.annotationFormats ?? {};
+  const appID = Object.keys(appFormats).length
+    ? getFrontmostAppID()
+    : undefined;
+  return appFormats[appID] || Action.preferences.annotationFormat || 'quotes';
+}
+
+function getFrontmostAppID() {
+  const frontmostAppID = LaunchBar.execute('/bin/bash', './appInfo.sh').trim();
+  LaunchBar.log(frontmostAppID);
+  return frontmostAppID;
+}
+
+function prefixAnnotation(annotation, format, text) {
+  if (!annotation) return text;
+  return format === 'blockquote'
+    ? `> ${annotation} ${text}`
+    : `"${annotation}" ${text}`;
 }
 
 // MARK: Helper Functions
