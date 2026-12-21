@@ -10,6 +10,9 @@
  Documentation: 
  - https://developer.apple.com/documentation/appkit/nspasteboard/pasteboardtype/html
  - https://nspasteboard.org/
+
+ TODO: 
+ only paste link if shift and command
 */
 
 import Cocoa
@@ -32,14 +35,17 @@ func run() -> String {
     let text = decodeHTMLEntities(rawText)
     let url = pasteHelper["url"]?.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
     let annotation = pasteHelper["annotation"] ?? ""
+    let isBlockquote = pasteHelper["annotationFormat"] == "blockquote"
 
     let markdownItalics = text.replacingOccurrences(of: "</?i>", with: "*", options: .regularExpression)
     
     // MARK: 1. Plain text (in markdown format)
-    let markdownText = [
-        annotation.isEmpty ? nil : "\"\(annotation)\"",
-        url.isEmpty ? markdownItalics : "[\(markdownItalics)](\(url))"
-    ].compactMap { $0 }.joined(separator: " ")
+    let annotationMarkdown = annotation.isEmpty ? "" : (isBlockquote ? "> \(annotation)" : "\"\(annotation)\"")
+    let citationMarkdown = url.isEmpty ? markdownItalics : "[\(markdownItalics)](\(url))"
+    let markdownText = [annotationMarkdown, citationMarkdown]
+        .filter { !$0.isEmpty }
+        .joined(separator: " ")
+        // .joined(separator: isBlockquote ? "\n\n" : " ")
     
     let pasteboard = NSPasteboard.general
     pasteboard.clearContents()
@@ -48,7 +54,8 @@ func run() -> String {
     let attributedString = createAttributedString(
         text: text,
         url: url,
-        annotation: annotation
+        annotation: annotation,
+        isBlockquote: isBlockquote
     )
     
     guard let rtfData = try? attributedString.data(
@@ -69,7 +76,7 @@ func run() -> String {
     }
 
     let script = """
-        tell application "System Events" to keystroke "v" using command down
+    tell application "System Events" to keystroke "v" using command down
     """
 
     if let appleScript = NSAppleScript(source: script) {
@@ -85,7 +92,7 @@ func run() -> String {
     return text
 }
 
-func createAttributedString(text: String, url: String, annotation: String) -> NSAttributedString {
+func createAttributedString(text: String, url: String, annotation: String, isBlockquote: Bool) -> NSAttributedString {
     let regularFont = NSFont(name: "Helvetica Neue", size: 14) ?? NSFont.systemFont(ofSize: 14)
     let italicFont = NSFont(name: "Helvetica Neue Italic", size: 14) 
         ?? NSFontManager.shared.convert(regularFont, toHaveTrait: .italicFontMask)
@@ -94,10 +101,20 @@ func createAttributedString(text: String, url: String, annotation: String) -> NS
     
     // MARK: 1. Add annotation if present
     if !annotation.isEmpty {
-        attributedString.append(NSAttributedString(
-            string: "\"\(annotation)\" ",
-            attributes: [.font: regularFont]
-        ))
+        if isBlockquote {
+            let quoteStyle = NSMutableParagraphStyle()
+            quoteStyle.firstLineHeadIndent = 28
+            quoteStyle.headIndent = 28
+            attributedString.append(NSAttributedString(
+                string: "\(annotation)\n",
+                attributes: [.font: regularFont, .paragraphStyle: quoteStyle]
+            ))
+        } else {
+            attributedString.append(NSAttributedString(
+                string: "\"\(annotation)\" ",
+                attributes: [.font: regularFont]
+            ))
+        }
     }
     
     // MARK: 2. Split text into segments and process
@@ -126,7 +143,7 @@ func createAttributedString(text: String, url: String, annotation: String) -> NS
     
     // MARK: 4. Add link to citation part only
     if !url.isEmpty {
-        let annotationPrefix = "\"\(annotation)\" "
+        let annotationPrefix = isBlockquote ? "\(annotation)\n" : "\"\(annotation)\" "
         let location: Int
         let length: Int
         
