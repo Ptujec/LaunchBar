@@ -353,7 +353,6 @@ function actions(item) {
 }
 
 function viewItem(item) {
-  LaunchBar.openURL('file:///Applications/1Password.app/');
   const urlScheme = `onepassword://view-item/i?a=${Action.preferences.accountID}&v=${item.vaultId}&i=${item.id}`;
   LaunchBar.openURL(urlScheme);
 }
