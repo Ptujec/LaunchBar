@@ -9,10 +9,28 @@
 #}
 
 main() {
-  cp "$1" "$1.launchbar"
-  database_path="$1.launchbar"
+  local source="$1"
+  snapshot=$(mktemp -d "${TMPDIR:-/tmp}/zotero-search.XXXXXXXX") || return 1
+  trap 'rm -rf "$snapshot"' EXIT
 
-  sqlite3 "${database_path}" "
+  local before after attempt snapshot_ready=false
+  for attempt in 1 2 3; do
+    before=$(file_state "$source") || continue
+    cp "$source" "$snapshot/zotero.sqlite" || continue
+    if [ -e "$source-wal" ]; then
+      cp "$source-wal" "$snapshot/zotero.sqlite-wal" || continue
+    else
+      rm -f "$snapshot/zotero.sqlite-wal"
+    fi
+    after=$(file_state "$source") || continue
+    if [ "$before" = "$after" ]; then
+      snapshot_ready=true
+      break
+    fi
+  done
+  if [ "$snapshot_ready" != true ]; then return 1; fi
+
+  sqlite3 -readonly "$snapshot/zotero.sqlite" "
   WITH 
   itemTypes_json AS (
     SELECT json_group_array(
@@ -202,6 +220,15 @@ main() {
     meta_json,
     annotations_json;
   "
+}
+
+file_state() {
+  stat -f '%.9Fm:%.9Fc:%z:%i' "$1" || return 1
+  if [ -e "$1-wal" ]; then
+    stat -f '%.9Fm:%.9Fc:%z:%i' "$1-wal" || return 1
+  else
+    printf 'no-wal\n'
+  fi
 }
 
 # Run the main function with timing

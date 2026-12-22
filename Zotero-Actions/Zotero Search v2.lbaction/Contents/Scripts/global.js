@@ -23,12 +23,16 @@ function checkAndUpdateData() {
   if (!File.exists(dataPath)) updateJSON = true;
 
   const original = `${zoteroDirectory}zotero.sqlite`;
-  const copy = `${original}.launchbar`;
+  const wal = `${original}-wal`;
+  const databaseVersion = [original, wal].map((path) =>
+    File.exists(path) ? Number(File.modificationDate(path)) : 0,
+  );
 
-  const originalModificationDate = File.modificationDate(original);
-  const copyModificationDate = File.modificationDate(copy);
-
-  if (originalModificationDate > copyModificationDate) updateJSON = true;
+  if (
+    JSON.stringify(databaseVersion) !==
+    JSON.stringify(Action.preferences.databaseVersion)
+  )
+    updateJSON = true;
 
   if (updateJSON) {
     const output = LaunchBar.execute(
@@ -61,6 +65,7 @@ function checkAndUpdateData() {
         creatorTypes[curr.creatorType] = curr.creatorTypeID;
       }
       Action.preferences.creatorTypes = creatorTypes;
+      Action.preferences.databaseVersion = databaseVersion;
 
       return { wasUpdated: true, data };
     }
