@@ -19,6 +19,9 @@ Alfed Workflow:
 - https://github.com/alfredapp/1password-workflow
 Raycast Extension:
 - https://github.com/raycast/extensions/tree/a773745cd8555874d9d528c629308836d55ed6bf/extensions/1password/
+
+
+TODO: Investigate why autofill links are not working (probably not the problem of the action itself) … ask 1Password support. https://www.1password.dev/cli // https://www.1password.community/developers-76
 */
 
 String.prototype.localizationTable = 'default';
@@ -263,7 +266,7 @@ function signIn() {
 }
 
 function errorAlertAndSignout(test) {
-  LaunchBar.alert(test);
+  if (test != '') LaunchBar.alert(test);
   LaunchBar.hide();
   LaunchBar.execute(op, 'signout', '--account=' + Action.preferences.accountID);
 }
@@ -355,6 +358,14 @@ function actions(item) {
 function viewItem(item) {
   const urlScheme = `onepassword://view-item/i?a=${Action.preferences.accountID}&v=${item.vaultId}&i=${item.id}`;
   LaunchBar.openURL(urlScheme);
+
+  const test = checkLocked();
+
+  if (test != 'success') {
+    errorAlertAndSignout(test);
+    LaunchBar.openURL(urlScheme);
+    return;
+  }
 }
 
 function openURL(item) {
@@ -370,10 +381,13 @@ function openURL(item) {
     return;
   }
 
-  let url = item.url.startsWith('http') ? item.url : `https://${item.url}`;
-  url += `?${getRandomID()}=${item.id}`;
+  // Open and Fill
 
-  LaunchBar.openURL(url, browser);
+  // let url = item.url.startsWith('http') ? item.url : `https://${item.url}`;
+  // url += `?${getRandomID()}=${item.id}`;
+
+  // LaunchBar.openURL(url, browser);
+  LaunchBar.openURL(item.url, browser); // TODO: Investigate why autofill links are not working with 1Password CLI … what is the new mechanism for autofill?
 
   // updateLocalData();
 }
@@ -414,7 +428,7 @@ function checkLocked(browser) {
           return _e as string
           tell application "LaunchBar" to activate
         end try
-        tell application id "${browser}" to activate
+        ${browser ? `tell application id "${browser}" to activate` : ''}
         tell me to "exit"
       end if
     end tell
