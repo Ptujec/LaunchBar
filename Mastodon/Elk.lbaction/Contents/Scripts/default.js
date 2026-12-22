@@ -28,7 +28,7 @@ function run(argument) {
     }
 
     // Redirect current mastodon site in Safari to Elk.zone
-    const url = LaunchBar.executeAppleScript(
+    let url = LaunchBar.executeAppleScript(
       'tell application "Safari" to set _URL to URL of front document'
     ).trim();
 

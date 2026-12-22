@@ -11,7 +11,7 @@ function run(argument) {
     argument
   )}.html`;
 
-  const html = HTTP.loadRequest(searchURL, {
+  let html = HTTP.loadRequest(searchURL, {
     timeout: 5.0,
     method: 'GET',
     resultType: 'text',
