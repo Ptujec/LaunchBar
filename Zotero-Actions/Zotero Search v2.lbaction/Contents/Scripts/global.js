@@ -34,6 +34,8 @@ function checkAndUpdateData() {
   )
     updateJSON = true;
 
+  // LaunchBar.log('updateJSON:', updateJSON); // NOTE: I probably don't need new data just because a document was opened of closed (without being modified) … but that is something we can not find out without making an execute call to check the database … so we don't gain much in terms of performance
+
   if (updateJSON) {
     const output = LaunchBar.execute(
       '/bin/bash',

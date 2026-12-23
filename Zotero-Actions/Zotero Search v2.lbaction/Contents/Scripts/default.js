@@ -1177,69 +1177,66 @@ function showItemTags({ tagsArr }) {
 }
 
 function showAnnotations({ itemID, annotations, attachments, dict }) {
-  const attOrder = new Map(attachments.map((a, i) => [a.itemID, i]));
+  const attachmentOrder = new Map(attachments.map((att, i) => [att.itemID, i]));
+  const placeholderByType = { 3: '(Selected Area)', 4: '(Drawing)' };
+  const iconByType = {
+    1: 'annotationTemplate',
+    3: 'selectedAreaTemplate',
+    4: 'drawingTemplate',
+    5: 'underlinedTemplate',
+    6: 'textTemplate',
+  };
 
-  // Pre-parse sortIndex values to avoid repeated parsing
   const sortedAnnotations = annotations
-    .map((ann) => ({
-      ...ann,
-      attachmentIDNum: parseInt(ann.attachmentID),
-      attachmentOrder:
-        attOrder.get(parseInt(ann.attachmentID)) ?? Number.MAX_SAFE_INTEGER,
-    }))
-    .sort((a, b) => {
-      if (a.attachmentOrder !== b.attachmentOrder) {
-        return a.attachmentOrder - b.attachmentOrder;
-      }
-      return a.sortIndex.localeCompare(b.sortIndex);
-    });
+    .map((ann) => {
+      const attachmentIDNum = parseInt(ann.attachmentID);
+      return {
+        ...ann,
+        attachmentIDNum,
+        order: attachmentOrder.get(attachmentIDNum) ?? Number.MAX_SAFE_INTEGER,
+      };
+    })
+    .sort(
+      (a, b) => a.order - b.order || a.sortIndex.localeCompare(b.sortIndex),
+    );
 
   return sortedAnnotations.map((ann) => {
-    const attachment = attachments.find(
-      (att) => att.itemID === ann.attachmentIDNum,
-    );
-    if (!attachment) return;
+    if (!attachments.some((att) => att.itemID === ann.attachmentIDNum)) return;
 
-    const title = ann.text || ann.comment || 'No text';
-    const subtitle = ann.text && ann.comment ? ann.comment : '';
-    let annotationURL = `zotero://open-pdf/library/items/${ann.attachmentKey}?annotation=${ann.annotationKey}`;
+    const annotationImagePath = `${zoteroDirectory}cache/library/${ann.annotationKey}.png`;
+    const hasAnnotationImage = File.exists(annotationImagePath);
+    const hasCommentAndText = Boolean(ann.text && ann.comment);
 
+    const placeholder = placeholderByType[ann.type] || '(No text)';
+    const title = ann.text || ann.comment || placeholder;
+    const subtitle = hasCommentAndText ? ann.comment : '';
+
+    let url = `zotero://open-pdf/library/items/${ann.attachmentKey}?annotation=${ann.annotationKey}`;
     if (ann.position) {
       try {
-        const position = JSON.parse(ann.position);
-        position.value &&
-          (annotationURL += `&sel=${encodeURIComponent(position.value)}`);
-      } catch (e) {} // Ignore JSON parse errors
+        const { value } = JSON.parse(ann.position);
+        if (value) url += `&sel=${encodeURIComponent(value)}`;
+      } catch {}
     }
 
-    const hasCommentAndText = ann.text && ann.comment;
-
-    const icon = (() => {
-      switch (ann.type) {
-        case 1: // Highlight
-          return ann.text
-            ? hasCommentAndText
-              ? 'annotationsTemplate'
-              : 'highlightTemplate'
-            : 'annotationTemplate';
-        case 5: // Underline
-          return 'underlinedTemplate';
-        case 6: // Text
-          return 'textTemplate';
-        default:
-          return 'annotationTemplate';
-      }
-    })();
+    let icon = iconByType[ann.type] ?? 'annotationTemplate';
+    if (ann.type === 1 && ann.text) {
+      icon = hasCommentAndText ? 'annotationsTemplate' : 'highlightTemplate';
+    }
+    if ([3, 4].includes(ann.type) && hasAnnotationImage) {
+      icon = annotationImagePath;
+    }
 
     return {
       title,
       subtitle,
       alwaysShowsSubtitle: true,
       icon,
+      path: hasAnnotationImage ? annotationImagePath : undefined,
       action: 'annotationAction',
       actionArgument: {
         itemID,
-        url: annotationURL,
+        url,
         title,
         hasCommentAndText,
         text: ann.text,
@@ -1247,10 +1244,9 @@ function showAnnotations({ itemID, annotations, attachments, dict }) {
         pageLabel: ann.pageLabel,
         dict,
       },
-      actionReturnsItems: hasCommentAndText ? true : false,
+      actionReturnsItems: hasCommentAndText,
     };
   });
-  // .filter(Boolean); // Remove null entries
 }
 
 function annotationAction({
