@@ -57,7 +57,7 @@ function run() {
         title: obj.title,
         subtitle: lastModifiedDate,
         // alwaysShowsSubtitle: true,
-        icon: 'com.ideasoncanvas.mindnode',
+        icon: 'mindnodeDocument', // 'com.ideasoncanvas.mindnode',
         path: previewPath,
         action: 'open',
         actionArgument: {
@@ -82,7 +82,8 @@ function open({ url, title, aliasString }) {
     File.writeText(aliasString, fileLocation);
     return;
   }
-  if (LaunchBar.options.shiftKey) return LaunchBar.paste(url);
+  if (LaunchBar.options.shiftKey)
+    return LaunchBar.paste(url + '#' + title.replace(/ /g, '_'));
   if (LaunchBar.options.commandKey) {
     LaunchBar.executeAppleScript(`
         tell application id "com.ideasoncanvas.mindnode" to activate
@@ -103,7 +104,18 @@ function open({ url, title, aliasString }) {
 
     return;
   }
-  LaunchBar.openURL(url);
+
+  // NOTE: The AppleScript is a workaround for a bug when no windows are open in MindNode
+  LaunchBar.executeAppleScript(`
+      tell application "System Events"
+	      set _ws to windows of application process "MindNode"
+	      if (count of _ws) is 0 then
+		      click menu item "Öffnen …" of menu "Ablage" of menu bar item "Ablage" of menu bar 1 of application process "MindNode" of application "System Events"
+	      end if
+      end tell
+    `);
+
+  LaunchBar.openURL(url, 'com.ideasoncanvas.mindnode');
   maxWindow();
 }
 
