@@ -18,6 +18,7 @@ const getStandardContentAs = `
   try
     tell application "System Events"
       keystroke "a" using command down
+      delay 0.1
       keystroke "c" using command down
       delay 0.1
     end tell
