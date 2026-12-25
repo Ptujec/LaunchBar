@@ -34,12 +34,6 @@ This database file might be corrupted, empty, or not properly updated by Apple.
 
 Don't blame me if something goes wrong. And I can't promise that it will work. However, for me, it helped to log out of iCloud, close the app, delete all content in `~/Library/Messages/`, restart, and then log in again. 
 
-### Opening Group Chats & Service Messages
-
-Support for group chats is limited. All chats will show up. However, the URL scheme (`imessage://open?addresses=`) does not work properly with named group chats. Instead of opening the existing chat, it will start a new chat with the participants. This is why, in that case, the generic `messages://` URL is used, which just opens Messages.
-
-Service messages don't have a proper identifier. So, in these cases, the action also uses the generic URL.
-
 ### Message Display Weirdness
 
 Parsing the `attributedBody` is [quite an adventure](https://chrissardegna.com/blog/reverse-engineering-apples-typedstream-format/) as it is stored in a [legacy format](https://developer.apple.com/documentation/foundation/nsarchiver). So displaying the message text might not always work as one would wish.
@@ -53,4 +47,3 @@ The performance may vary a little. Getting names takes a while. We try to compen
 **If you want to renew cached names hold `command` when running the action.**
 
 Cached data is stored in the actions support path (`~/Library/Application Support/LaunchBar/Action Support/ptujec.LaunchBar.action.RecentMessages`).
-
