@@ -63,7 +63,7 @@ property JS_FADE_HANDLER : "
 })()
 "
 
-on run {_music_running, _tab_url, _app, _running_browsers, _webkit_browsers}
+on run {_music_running, _tripod_running, _tab_url, _app, _running_browsers, _webkit_browsers}
 	set _running_browsers to paragraphs of _running_browsers
 	set _webkit_browsers to paragraphs of _webkit_browsers
 
@@ -77,6 +77,12 @@ on run {_music_running, _tab_url, _app, _running_browsers, _webkit_browsers}
 		end tell
 	end if
 
+	-- Tripod is playing, pause it
+	if _tripod_running is "true" and my tripodMenuItemExists("Pause") then
+		my clickTripodMenuItem("Pause")
+		return _tab_url & linefeed & "com.benricemccarthy.tripod"
+	end if
+
 	-- Music not playing or not running, check _browsers for playing media
 	set {_playing_tab, _browser} to my findPlayingTabInBrowsers(_tab_url, _running_browsers, _webkit_browsers)
 	set _browser to _browser as string
@@ -87,7 +93,7 @@ on run {_music_running, _tab_url, _app, _running_browsers, _webkit_browsers}
 	end if
 
 	-- Nothing is playing, check if _browser was last app and URL exists
-	if _app is not "com.apple.Music" and _tab_url is not "" and _tab_url is not missing value then
+	if _app is not "com.apple.Music" and _app is not "com.benricemccarthy.tripod" and _tab_url is not "" and _tab_url is not missing value then
 		set success to my fadeBrowserIn(_tab_url, _app, _webkit_browsers)
 		if success then
 			return _tab_url & linefeed & _app
@@ -98,6 +104,12 @@ on run {_music_running, _tab_url, _app, _running_browsers, _webkit_browsers}
 	if _app is "com.apple.Music" and _music_running is "true" then
 		my fadeMusicIn()
 		return "" & linefeed & "com.apple.Music"
+	end if
+
+	-- If Tripod was last app and is running, resume Tripod
+	if _app is "com.benricemccarthy.tripod" and _tripod_running is "true" and my tripodMenuItemExists("Play") then
+		my clickTripodMenuItem("Play")
+		return "" & linefeed & "com.benricemccarthy.tripod"
 	end if
 
 	-- Tab URL doesn't exist or failed, find a tab that could be played
@@ -113,6 +125,12 @@ on run {_music_running, _tab_url, _app, _running_browsers, _webkit_browsers}
 	if _music_running is "true" then
 		my fadeMusicIn()
 		return "" & linefeed & "com.apple.Music"
+	end if
+
+	-- Fall back to Tripod if available
+	if _tripod_running is "true" and my tripodMenuItemExists("Play") then
+		my clickTripodMenuItem("Play")
+		return "" & linefeed & "com.benricemccarthy.tripod"
 	end if
 
 	return
@@ -357,3 +375,25 @@ on fadeMusicIn()
 		end repeat
 	end tell
 end fadeMusicIn
+
+-- Tripod has no scripting dictionary, so its Playback menu is accessed via System Events
+on tripodMenuItemExists(_item_name)
+	try
+		tell application "System Events"
+			tell process "Tripod"
+				return exists menu item _item_name of menu "Playback" of menu bar item "Playback" of menu bar 1
+			end tell
+		end tell
+	on error
+		return false
+	end try
+end tripodMenuItemExists
+
+-- Click a Tripod Playback menu item
+on clickTripodMenuItem(_item_name)
+	tell application "System Events"
+		tell process "Tripod"
+			click menu item _item_name of menu "Playback" of menu bar item "Playback" of menu bar 1
+		end tell
+	end tell
+end clickTripodMenuItem

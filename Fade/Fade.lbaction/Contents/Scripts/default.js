@@ -32,12 +32,10 @@ function run() {
     ...chromiumBrowsers,
     ...(Action.preferences.customBrowsers || []),
     'com.apple.Music',
+    'com.benricemccarthy.tripod',
   ];
 
   const tabURL = Action.preferences.tabURL || '';
-  const app = LaunchBar.options.commandKey
-    ? 'com.apple.Music'
-    : Action.preferences.recentApp || '';
 
   const lines = LaunchBar.execute(
     '/bin/bash',
@@ -71,13 +69,24 @@ function run() {
   LaunchBar.hide();
 
   const musicIsRunning = runningApps.includes('com.apple.Music');
+  const tripodIsRunning = runningApps.includes('com.benricemccarthy.tripod');
+
+  let app = Action.preferences.recentApp || '';
+  if (LaunchBar.options.commandKey) {
+    app =
+      musicIsRunning || !tripodIsRunning
+        ? 'com.apple.Music'
+        : 'com.benricemccarthy.tripod';
+  }
+  const nonBrowserApps = ['com.apple.Music', 'com.benricemccarthy.tripod'];
   const runningBrowsers = runningApps
-    .filter((id) => id !== 'com.apple.Music')
+    .filter((id) => !nonBrowserApps.includes(id))
     ?.join('\n');
 
   const result = LaunchBar.executeAppleScriptFile(
     './fade.applescript',
     musicIsRunning,
+    tripodIsRunning,
     tabURL,
     app,
     runningBrowsers,
