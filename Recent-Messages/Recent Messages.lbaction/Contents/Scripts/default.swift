@@ -3,11 +3,11 @@
 /*
  Recent Messages Action for LaunchBar
  by Christian Bender (@ptujec)
- 2025-04-10
+ 2026-12-25
 
  Documentation and sources:
  - https://chrissardegna.com/blog/reverse-engineering-apples-typedstream-format/
- 
+
  Copyright see: https://github.com/Ptujec/LaunchBar/blob/master/LICENSE
 */
 
@@ -649,7 +649,7 @@ class DatabaseManager {
             chat.display_name as group_name,
             CASE WHEN chat.chat_identifier LIKE '%chat%' THEN 1 ELSE 0 END as is_group,
             GROUP_CONCAT(DISTINCT handle.id) as participants,
-            message.fallback_hash,
+            message.guid,
             message.is_audio_message,
             message.cache_has_attachments
         FROM (
@@ -708,7 +708,7 @@ class DatabaseManager {
 
             // Extract text fields
             [(7, "chat_identifier"), (8, "display_name"), (9, "service_name"),
-             (10, "group_name"), (12, "participants"), (13, "fallback_hash")]
+             (10, "group_name"), (12, "participants"), (13, "guid")]
                 .forEach { index, key in
                     if let value = sqlite3_column_text(statement, Int32(index)).map({ String(cString: $0) }) {
                         row[key] = value
@@ -1184,20 +1184,10 @@ struct MessagesAction {
         return identifier.hasPrefix("s:mailto:")
     }
 
-    private static func getMessageURL(identifier: String, fallbackHash: String?, isGroup: Bool = false, participants: String? = nil, displayName: String? = nil) -> String {
-        if let hash = fallbackHash, hash.hasPrefix("s:mailto:") { return "messages://" }
-        
-        if let name = displayName, !name.isEmpty { return "messages://" }
-
-        if isGroup, let participantsList = participants {
-            let addresses = participantsList
-                .split(separator: ",")
-                .map { String($0.trimmingCharacters(in: .whitespaces)) }
-                .joined(separator: ",")
-            return "imessage://open?addresses=\(addresses)"
-        }
-
-        return "imessage://\(identifier)"
+    // Opens the conversation containing the message, which also works for named groups and sender IDs like "DH d.d.".
+    private static func getMessageURL(guid: String?) -> String {
+        guard let guid else { return "messages://" }
+        return "messages://open?message-guid=\(guid)"
     }
 
     // MARK: - Main function
@@ -1301,7 +1291,8 @@ struct MessagesAction {
                         !isSent ? "greyTemplate" :
                         (serviceName == "iMessage" ? "blue" : "green")
                 }(),
-                "url": getMessageURL(identifier: identifier, fallbackHash: message["fallback_hash"] as? String, isGroup: isGroup, participants: message["participants"] as? String, displayName: message["display_name"] as? String),
+                "url": getMessageURL(guid: message["guid"] as? String),
+                "chatIdentifier": identifier,
                 "timestamp": timestamp,
                 "isPinned": isPinned,
             ]
@@ -1330,7 +1321,7 @@ struct MessagesAction {
 
         // Combine and sort results
         let getChatId = { (dict: [String: Any]) -> String in
-            (dict["url"] as? String)?.replacingOccurrences(of: "imessage://", with: "") ?? ""
+            dict["chatIdentifier"] as? String ?? ""
         }
 
         let sortedResults = (results.groups + Array(results.individuals.values))
