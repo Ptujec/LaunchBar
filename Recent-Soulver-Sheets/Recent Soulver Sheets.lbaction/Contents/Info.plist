@@ -9,7 +9,7 @@
 	<key>CFBundleName</key>
 	<string>Recent Soulver Sheets</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>2.0.1</string>
 	<key>LBAssociatedApplication</key>
 	<string>app.soulver.appstore.mac</string>
 	<key>LBDescription</key>
