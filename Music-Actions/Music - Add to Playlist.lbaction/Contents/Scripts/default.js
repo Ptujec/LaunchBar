@@ -43,8 +43,8 @@ function run() {
   return playlists.map((playlist) => {
     return {
       title: playlist,
-      icon: 'plTemplate',
-      badge: playlist === recentName ? 'last used'.localize() : undefined,
+      icon: 'addToPlaylistTemplate',
+      badge: playlist === recentName ? 'Recent'.localize() : undefined,
       action: 'addToPlaylist',
       actionArgument: playlist,
       actionRunsInBackground: true,
