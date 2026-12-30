@@ -1,4 +1,4 @@
-/* 
+/*
 NBA Scoreboard Action for LaunchBar
 by Christian Bender (@ptujec)
 2024-12-06
@@ -9,7 +9,7 @@ Documentation:
 - https://docs.balldontlie.io/#introduction
 - https://developer.obdev.at/launchbar-developer-documentation/#/javascript-launchbar
 
-TODO: 
+TODO:
 - Would be nice to be able to not have to guess to show the games on youtube and such … but probably requires new API
 */
 
@@ -31,16 +31,16 @@ function run(argument) {
   if (!argument) {
     startDate.setDate(
       startDate.getDate() -
-        parseInt(Action.preferences.rangePast || defaultRangePast)
+        parseInt(Action.preferences.rangePast || defaultRangePast),
     );
     endDate.setDate(
       endDate.getDate() +
-        parseInt(Action.preferences.rangeFuture || defaultRangeFuture)
+        parseInt(Action.preferences.rangeFuture || defaultRangeFuture),
     );
 
     return showGames(
       startDate.toISOString().split('T')[0],
-      endDate.toISOString().split('T')[0]
+      endDate.toISOString().split('T')[0],
     );
   }
 
@@ -59,7 +59,7 @@ function run(argument) {
     ];
 
     const dayOfWeek = weekdays.findIndex((day) =>
-      day.startsWith(argument.toLowerCase())
+      day.startsWith(argument.toLowerCase()),
     );
 
     if (dayOfWeek === -1) return { title: 'No valid entry', icon: 'alert' };
@@ -80,7 +80,7 @@ function run(argument) {
 
   return showGames(
     startDate.toISOString().split('T')[0],
-    endDate.toISOString().split('T')[0]
+    endDate.toISOString().split('T')[0],
   );
 }
 
@@ -93,7 +93,7 @@ function showGames(startDateString, endDateString) {
       headerFields: {
         Authorization: Action.preferences.apiKey,
       },
-    }
+    },
   );
 
   // File.writeJSON(scoreData, Action.supportPath + '/test.json');
@@ -132,7 +132,7 @@ function showGames(startDateString, endDateString) {
     });
 
     espnSearchURL = `https://duckduckgo.com/?q=!ducky+${encodeURIComponent(
-      `site:espn.com ${game.visitor_team.name} vs. ${game.home_team.name} NBA Game Summary ${espnDate} ESPN`
+      `site:espn.com ${game.visitor_team.name} vs. ${game.home_team.name} NBA Game Summary ${espnDate} ESPN`,
     )}`;
 
     const nbaComDate = LaunchBar.formatDate(new Date(gameDate), {
@@ -155,17 +155,19 @@ function showGames(startDateString, endDateString) {
 
       nbaComSearchURL = `https://duckduckgo.com/?q=!ducky+${encodeURIComponent(
         // Example: Dallas Mavericks vs San Antonio Spurs Dec 31, 2022 Game Summary | NBA.com
-        `site:nba.com ${game.visitor_team.full_name} vs ${game.home_team.full_name} ${nbaComDate} Game Summary Preview`
+        `site:nba.com ${game.visitor_team.full_name} vs ${game.home_team.full_name} ${nbaComDate} Game Summary Preview`,
       )}`;
     } else {
       // Games that are currently played or have finished
-      ytSearchURL = `https://www.youtube.com/results?search_query=${encodeURIComponent(
-        // Example: Game Recap: Mavericks 126, Spurs 125
-        `Game Recap: ${game.visitor_team.name} ${vTeamScore}, ${game.home_team.name} ${hTeamScore}`
-      )}`;
+      // ytSearchURL = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      //   // Example: Game Recap: Mavericks 126, Spurs 125
+      //   `Game Recap: ${game.visitor_team.name} ${vTeamScore}, ${game.home_team.name} ${hTeamScore}`
+      // )}`;
+
+      ytSearchURL = `https://www.nba.com/games?date=${gameDate}`; // Recap URL
 
       nbaComSearchURL = `https://duckduckgo.com/?q=!ducky+${encodeURIComponent(
-        `site:nba.com ${game.visitor_team.full_name} vs ${game.home_team.full_name} ${nbaComDate} Game Summary`
+        `site:nba.com ${game.visitor_team.full_name} vs ${game.home_team.full_name} ${nbaComDate} Game Summary`,
       )}`;
 
       title = `${hTeam} ${hTeamScore} : ${vTeam} ${vTeamScore}`;
@@ -183,7 +185,7 @@ function showGames(startDateString, endDateString) {
 
     // Fallback icon
     const resources = File.getDirectoryContents(
-      `${Action.path}/Contents/Resources`
+      `${Action.path}/Contents/Resources`,
     );
     if (!resources.includes(`${icon}.png`)) icon = 'balldontlieTemplate';
 
@@ -217,7 +219,7 @@ function showGames(startDateString, endDateString) {
   if (allGames.length === 0) {
     const fallBackURL = `https://www.espn.com/nba/schedule/_/date/${startDateString.replace(
       /-/g,
-      ''
+      '',
     )}`;
 
     return {
@@ -315,7 +317,7 @@ function setAPIKey() {
     'This actions requires an API Key from https://balldontlie.io. Press "Open Website" to get yours. Copy the API Key to your clipboard, run the action again and press "Set API Key"'.localize(),
     'Open Website'.localize(),
     'Set API Key'.localize(),
-    'Cancel'.localize()
+    'Cancel'.localize(),
   );
   switch (response) {
     case 0:
