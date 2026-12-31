@@ -73,7 +73,7 @@ function addToPlaylist(playlist) {
   const appleScript = `
   tell application "System Events" 
     set _music_is_frontmost to frontmost of application process "Music"
-    set visible of application process "Music" to true
+    tell application "Music" to activate 
 
     click last button of group 1 of group 1 of group 1 of group 2 of splitter group 1 of window "${music.windowName}" of application process "Music"
     delay 0.1
@@ -105,10 +105,6 @@ function addToPlaylist(playlist) {
           exit repeat
         end try
       end repeat
-
-      if not _music_is_frontmost then
-        tell application "Music" to activate
-      end if
     end if
   end tell
   `;
