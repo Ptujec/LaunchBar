@@ -12,6 +12,8 @@ const musicMenuItems = {
 };
 
 function run() {
+  if (LaunchBar.options.alternateKey) return settings();
+
   const recentName = Action.preferences.recent_playlist || '';
 
   const allPlaylists = LaunchBar.executeAppleScript(
@@ -64,35 +66,50 @@ function run() {
 function addToPlaylist(playlist) {
   LaunchBar.hide();
 
+  const reveal = LaunchBar.options.commandKey
+    ? !revealPreference()
+    : revealPreference();
   const music = musicStrings();
   const appleScript = `
   tell application "System Events" 
-    click menu item "${music.goToCurrentSong}" of menu "${music.controls}" of menu bar item "${music.controls}" of menu bar 1 of application process "Music"
-    delay 0.1
+    set _music_is_frontmost to frontmost of application process "Music"
+    set visible of application process "Music" to true
 
     click last button of group 1 of group 1 of group 1 of group 2 of splitter group 1 of window "${music.windowName}" of application process "Music"
     delay 0.1
-
-    click menu item "${playlist}" of menu "${music.addToPlaylist}" of menu item "${music.addToPlaylist}" of menu "${music.song}" of menu bar item "${music.song}" of menu bar 1 of application process "Music"
-    delay 0.1
-
-    set _outline to outline 1 of scroll area 1 of splitter group 1 of window "${music.windowName}" of application process "Music"
-	  select (first row of _outline whose name of UI element 1 is "${playlist}")
-    delay 0.1
     
-    tell application "Music" to activate
-    delay 0.6
+	  click menu item "${music.addToPlaylist}" of menu 1 of group 1 of group 1 of group 1 of group 2 of splitter group 1 of window "${music.windowName}" of application process "Music" 
+	  delay 0.1
+	
+	  click menu item "${playlist}" of menu "${music.addToPlaylist}" of menu item "${music.addToPlaylist}" of menu 1 of group 1 of group 1 of group 1 of group 2 of splitter group 1 of window "${music.windowName}" of application process "Music"
+    
+    if not ${reveal} and not _music_is_frontmost then
+      delay 0.5
+      set visible of application process "Music" to false
+    end if
 
-    repeat
-      try
-        set _back_button to first button of toolbar 1 of window "${music.windowName}" of application process "Music" of application "System Events" whose description is "${music.back}"
-        click _back_button
-        delay 1
-      on error
-        exit repeat
-      end try
-    end repeat
+    if ${reveal} then
+      delay 0.1
 
+      set _outline to outline 1 of scroll area 1 of splitter group 1 of window "${music.windowName}" of application process "Music"
+	    select (first row of _outline whose name of UI element 1 is "${playlist}")
+      
+      delay 0.6
+      
+      repeat
+        try
+          set _back_button to first button of toolbar 1 of window "${music.windowName}" of application process "Music" of application "System Events" whose description is "${music.back}"
+          click _back_button
+          delay 1
+        on error
+          exit repeat
+        end try
+      end repeat
+
+      if not _music_is_frontmost then
+        tell application "Music" to activate
+      end if
+    end if
   end tell
   `;
 
@@ -107,22 +124,37 @@ function newPlaylist() {
 
   const music = musicStrings();
   const appleScript = `
+  tell application "Music" to activate
   tell application "System Events"
-    click menu item "${music.goToCurrentSong}" of menu "${music.controls}" of menu bar item "${music.controls}" of menu bar 1 of application process "Music"
-    delay 0.1
-
     click last button of group 1 of group 1 of group 1 of group 2 of splitter group 1 of window "${music.windowName}" of application process "Music"
     delay 0.1
 
-    click menu item "${music.newPlaylist}" of menu "${music.addToPlaylist}" of menu item "${music.addToPlaylist}" of menu "${music.song}" of menu bar item "${music.song}" of menu bar 1 of application process "Music"
+    click menu item "${music.newPlaylist}" of menu "${music.addToPlaylist}" of menu item "${music.addToPlaylist}" of menu 1 of group 1 of group 1 of group 1 of group 2 of splitter group 1 of window "${music.windowName}" of application process "Music"
   end tell
-
-  tell application "Music" to activate
   `;
 
   LaunchBar.log(appleScript);
 
   LaunchBar.executeAppleScript(appleScript);
+}
+
+function settings() {
+  return [
+    {
+      title: 'Reveal Playlist After Adding'.localize(),
+      icon: revealPreference() ? 'checkTemplate' : 'circleTemplate',
+      action: 'toggleReveal',
+    },
+  ];
+}
+
+function toggleReveal() {
+  Action.preferences.reveal_playlist = !revealPreference();
+  return settings();
+}
+
+function revealPreference() {
+  return Boolean(Action.preferences.reveal_playlist);
 }
 
 function musicStrings() {
