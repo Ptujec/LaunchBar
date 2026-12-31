@@ -1,0 +1,10 @@
+"Hiding LB after selection" = "LB nach Auswahl ausblenden";
+"Keeping LB active after selection" = "LB nach Auswahl aktiv lassen";
+"active" = "aktiv";
+"last used" = "zuletzt verwendet";
+"excluded" = "ausgeschlossen";
+"no sound effects sync" = "keine Synchronisation der Toneffekte";
+"output" = "Ausgabe";
+"input" = "Eingabe";
+"Device unavailable" = "Gerät nicht verfügbar";
+"The selected device is no longer available." = "Das ausgewählte Gerät ist nicht mehr verfügbar.";

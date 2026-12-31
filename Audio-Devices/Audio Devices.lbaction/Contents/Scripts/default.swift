@@ -3,7 +3,7 @@
 /*
  Audio Devices Action for LaunchBar
  by Christian Bender (@ptujec)
- 2025-01-14
+ 2026-12-31
 
  Copyright see: https://github.com/Ptujec/LaunchBar/blob/master/LICENSE
 
@@ -11,12 +11,7 @@
  - https://developer.apple.com/documentation/coreaudio
  - https://github.com/karaggeorge/macos-audio-devices/
  - https://github.com/TobiasMende/alfred-audio-switcher
- 
- TODO:
- - Localization
- - Error handling, when the device is not found you want to switch to
- - Cleanup
- */
+*/
 
 // MARK: - Imports
 
@@ -34,6 +29,37 @@ struct Environment {
     static let supportPath = info["LB_SUPPORT_PATH"] ?? ""
     static let historyPlistPath = "\(supportPath)/device_history.plist"
     static let preferencesPlistPath = "\(supportPath)/preferences.plist"
+}
+
+struct Localization {
+    static func string(_ key: String) -> String {
+        let localeCode = Locale.current.language.languageCode?.identifier ?? "en"
+        let resourceDirectory = "\(Environment.actionPath)/Contents/Resources"
+        let localeCandidates = localeCode == "en"
+            ? ["en"]
+            : [localeCode, "en"]
+
+        for locale in localeCandidates {
+            let resourceURL = URL(fileURLWithPath:
+                "\(resourceDirectory)/\(locale).lproj/Localizable.strings")
+            guard let data = try? Data(contentsOf: resourceURL),
+                  let object = try? PropertyListSerialization.propertyList(
+                    from: data,
+                    options: [],
+                    format: nil
+                  ),
+                  let strings = object as? [String: String]
+            else {
+                continue
+            }
+
+            if let localized = strings[key] {
+                return localized
+            }
+        }
+
+        return key
+    }
 }
 
 struct Utils {
@@ -336,7 +362,9 @@ struct CoreAudioUtils {
 struct AudioDevicesAction {
     private static func getSettingsMenuItem(preferences: Preferences) -> [String: Any] {
         return [
-            "title": preferences.hideAfterSelection ? "Hiding LB after selection" : "Keeping LB active after selection",
+            "title": preferences.hideAfterSelection
+                ? Localization.string("Hiding LB after selection")
+                : Localization.string("Keeping LB active after selection"),
             "icon": preferences.hideAfterSelection ? "hideTemplate" : "showTemplate",
             "action": Utils.getActionScriptName(),
             "actionArgument": ["toggleSetting": "true"]
@@ -396,7 +424,7 @@ struct AudioDevicesAction {
 
           on getAirPlayDevices(_window)
             tell application "System Events"
-              set _rows to rows of outline 1 of scroll area 1 of group 2 of scroll area 1 of group 1 of group 2 of splitter group 1 of group 1 of _window
+              set _rows to rows of outline 1 of scroll area 1 of group 2 of scroll area 1 of group 1 of group 3 of splitter group 1 of group 1 of _window
               set _deviceNames to {}
               repeat with _row in _rows
                 set _deviceType to value of static text 1 of group 1 of UI element 2 of _row
@@ -462,12 +490,12 @@ struct AudioDevicesAction {
         deviceID: String,
         deviceType: String,
         preferences: Preferences
-    ) {
+    ) -> Bool {
         guard let deviceIDInt = UInt32(deviceID),
               let deviceUID = CoreAudioUtils.getDeviceUID(deviceID: deviceIDInt)
         else {
             NSLog("Failed to get device info for ID: \(deviceID)")
-            return
+            return false
         }
 
         let devices = CoreAudioUtils.getDeviceList(type: deviceType)
@@ -487,8 +515,10 @@ struct AudioDevicesAction {
             if preferences.hideAfterSelection {
                 Utils.hideLaunchBar()
             }
+            return true
         } else {
             NSLog("Failed to set device as default")
+            return false
         }
     }
 
@@ -556,6 +586,13 @@ struct AudioDevicesAction {
                             if preferences.hideAfterSelection {
                                 Utils.hideLaunchBar()
                             }
+                        } else {
+                            NSLog("Failed to activate AirPlay device '\(deviceName)'")
+                            return [[
+                                "title": Localization.string("Device unavailable"),
+                                "subtitle": Localization.string("The selected device is no longer available."),
+                                "icon": "waveformTemplate",
+                            ]]
                         }
                         // No sound effects sync here because it does not work for AirPlay devices
                     } else {
@@ -602,6 +639,11 @@ struct AudioDevicesAction {
                             NSLog(
                                 "Failed to link AirPlay device '\(deviceName)' to a CoreAudio device within \(timeoutSeconds) seconds"
                             )
+                            return [[
+                                "title": Localization.string("Device unavailable"),
+                                "subtitle": Localization.string("The selected device is no longer available."),
+                                "icon": "waveformTemplate",
+                            ]]
                         }
                     }
                 }
@@ -621,8 +663,15 @@ struct AudioDevicesAction {
                             preferencesChanged = true
                         }
                     } else {
-                        switchAudioDeviceWithHistory(
+                        let switched = switchAudioDeviceWithHistory(
                             deviceID: deviceID, deviceType: deviceType, preferences: preferences)
+                        if !switched {
+                            return [[
+                                "title": Localization.string("Device unavailable"),
+                                "subtitle": Localization.string("The selected device is no longer available."),
+                                "icon": "waveformTemplate",
+                            ]]
+                        }
                         if Environment.isCommandKeyPressed {
                             return listDevices(
                                 filterType: deviceType == "input" ? "output" : "input")
@@ -723,10 +772,10 @@ struct AudioDevicesAction {
 
                 // Create display labels
                 var labels: [String] = []
-                if device.isActive { labels.append("active") }
-                if isLastUsed { labels.append("last used") }
-                if isExcluded { labels.append("excluded") }
-                if noSoundEffectsSync { labels.append("no sound effects sync") }
+                if device.isActive { labels.append(Localization.string("active")) }
+                if isLastUsed { labels.append(Localization.string("last used")) }
+                if isExcluded { labels.append(Localization.string("excluded")) }
+                if noSoundEffectsSync { labels.append(Localization.string("no sound effects sync")) }
                 if device.transportType == kAudioDeviceTransportTypeAirPlay {
                     labels.append("AirPlay")
                 }
@@ -749,7 +798,7 @@ struct AudioDevicesAction {
                     "icon": type == "input"
                         ? (device.isActive ? "inputActiveTemplate" : "inputTemplate")
                         : (device.isActive ? "outputActiveTemplate" : "outputTemplate"),
-                    "badge": type,
+                    "badge": Localization.string(type),
                     "sortPriority": sortPriority,
                     "action": Utils.getActionScriptName(),
                     "actionArgument": [
@@ -772,8 +821,8 @@ struct AudioDevicesAction {
                 let isLastUsed = device.uid == lastUsedOutputUID
 
                 var labels: [String] = []
-                if isLastUsed { labels.append("last used") }
-                if isExcluded { labels.append("excluded") }
+                if isLastUsed { labels.append(Localization.string("last used")) }
+                if isExcluded { labels.append(Localization.string("excluded")) }
                 labels.append("AirPlay")
 
                 let sortPriority = isExcluded ? 4 : (isLastUsed ? 1 : 3)
@@ -782,11 +831,12 @@ struct AudioDevicesAction {
                     "title": device.name,
                     "label": labels.joined(separator: " | "),
                     "icon": "outputTemplate",
-                    "badge": "output",
+                    "badge": Localization.string("output"),
                     "sortPriority": sortPriority,
                     "action": Utils.getActionScriptName(),
                     "actionArgument": [
                         "airPlayName": device.name,
+                        "deviceType": "output",
                     ],
                     "actionRunsInBackground": preferences.hideAfterSelection ? true : false,
                 ]
@@ -805,8 +855,10 @@ struct AudioDevicesAction {
         }
 
         return result.sorted { item1, item2 in
-            let type1 = item1["badge"] as? String ?? ""
-            let type2 = item2["badge"] as? String ?? ""
+            let actionArgument1 = item1["actionArgument"] as? [String: String]
+            let actionArgument2 = item2["actionArgument"] as? [String: String]
+            let type1 = actionArgument1?["deviceType"] ?? "output"
+            let type2 = actionArgument2?["deviceType"] ?? "output"
             let priority1 = item1["sortPriority"] as? Int ?? 3
             let priority2 = item2["sortPriority"] as? Int ?? 3
 
@@ -854,25 +906,6 @@ struct AudioDevicesAction {
         try? data.write(to: URL(fileURLWithPath: Environment.preferencesPlistPath))
     }
 
-    private static func toggleDeviceExclusion(deviceID: UInt32) {
-        guard let deviceUID = CoreAudioUtils.getDeviceUID(deviceID: deviceID) else {
-            NSLog("Failed to get device UID for ID: \(deviceID)")
-            return
-        }
-        var preferences = loadPreferences()
-        preferences.toggleExcludedDevice(deviceUID)
-        savePreferences(preferences)
-    }
-
-    private static func toggleNoSoundEffectsSync(deviceID: UInt32) {
-        guard let deviceUID = CoreAudioUtils.getDeviceUID(deviceID: deviceID) else {
-            NSLog("Failed to get device UID for ID: \(deviceID)")
-            return
-        }
-        var preferences = loadPreferences()
-        preferences.toggleNoSoundEffectsSync(deviceUID)
-        savePreferences(preferences)
-    }
 }
 
 // MARK: - Script Execution
